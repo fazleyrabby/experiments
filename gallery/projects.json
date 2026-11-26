@@ -1,5 +1,11 @@
 [
   {
+    "slug": "sakura-countryside",
+    "title": "Sakura Valley",
+    "category": "Worlds",
+    "description": "A Japanese farming village at the peak of cherry blossom season, painted entirely in code. Petals drift on the breeze, the stream carries them under a wooden bridge, and a little train rattles past the rice paddies."
+  },
+  {
     "slug": "lagoon-island",
     "title": "Little Lagoon",
     "category": "Worlds",
