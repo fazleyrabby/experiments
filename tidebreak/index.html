@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#082727">
+  <meta name="description" content="A 3D parkour survival game set on a flooded breakwater.">
+  <title>Tidebreak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/three.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main id="game" aria-label="Tidebreak survival game">
+    <canvas id="field" aria-label="Flooded breakwater game arena"></canvas>
+    <div class="vignette"></div>
+    <header id="hud" hidden>
+      <div class="vitals">
+        <span class="hud-title">TIDEBREAK</span>
+        <div class="meter-caption"><span>HEALTH</span><strong id="healthText">100/100</strong></div>
+        <div class="meter health" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="health"></i></div>
+        <div class="meter-caption"><span id="level">LEVEL 1</span><strong id="count">0 defeated</strong></div>
+        <div class="meter charge" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="xp"></i></div>
+      </div>
+      <div class="clock"><span id="phase">HIGH TIDE IN</span><strong id="time">1:30</strong></div>
+      <div class="tools"><button id="sound" class="quiet" type="button" aria-label="Unmute sound" aria-pressed="false">SOUND OFF</button><button id="pause" class="quiet" type="button" aria-label="Pause game">Ⅱ</button></div>
+      <div id="bossHud" class="boss-hud" hidden>
+        <div class="meter-caption"><span>THE BREAKER</span><strong id="bossHealthText"></strong></div>
+        <div class="meter boss-health" role="progressbar" aria-label="The Breaker health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="bossHealth"></i></div>
+      </div>
+    </header>
+    <div id="banner" class="banner" role="status" hidden></div>
+    <footer id="controls" hidden>
+      <span class="keyboard"><kbd>WASD</kbd> Move <kbd>SPACE</kbd> Vault <kbd>SHIFT</kbd> Dash</span>
+      <div class="dash-meter"><span id="dashText">DASH READY</span><div class="meter charge"><i id="dashFill"></i></div></div>
+    </footer>
+    <div id="stick" class="stick" hidden><i></i></div>
+    <div id="touch" class="touch" hidden><button id="vault" type="button">Vault</button><button id="dash" type="button">Dash</button></div>
+    <section id="intro" class="overlay welcome" aria-labelledby="title">
+      <div class="intro-content">
+        <div class="sigil" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="eyebrow">THE FLOODED BREAKWATER</p>
+        <h1 id="title">TIDEBREAK</h1>
+        <p class="premise">Vault the ruins. Outlast the swarm.</p>
+        <button id="start" class="primary" type="button">Start run</button>
+        <p class="hint keyboard">WASD or arrows to move · Space to vault · Shift to dash</p>
+        <p class="hint mobile">Drag to move · Tap to vault or dash</p>
+        <p id="bootError" class="hint" role="alert" hidden></p>
+      </div>
+    </section>
+    <section id="decision" class="overlay modal" aria-labelledby="decisionTitle" hidden>
+      <div class="panel">
+        <p id="decisionLabel" class="eyebrow"></p>
+        <h2 id="decisionTitle"></h2>
+        <p id="decisionCopy"></p>
+        <div id="actions"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
