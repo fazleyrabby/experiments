@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "^/tidebreak$",
+      "status": 308,
+      "headers": {
+        "Location": "/tidebreak/"
+      }
+    },
+    {
+      "src": "^/tidebreak/$",
+      "dest": "/tidebreak/index.html"
+    },
+    {
       "src": "^/saint-morrow/(assets|vendor)/.*$",
       "headers": {
         "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"
