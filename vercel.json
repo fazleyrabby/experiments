@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "^/fern-rally$",
+      "status": 308,
+      "headers": {
+        "Location": "/fern-rally/"
+      }
+    },
+    {
+      "src": "^/fern-rally/$",
+      "dest": "/fern-rally/index.html"
+    },
+    {
       "src": "^/tidebreak$",
       "status": 308,
       "headers": {
