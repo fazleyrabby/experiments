@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171b16">
+  <title>Fern Rally</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/three.js"></script>
+  <script defer src="world.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="mast">
+      <a href="index.html" class="wordmark"><span class="flag" aria-hidden="true">▨</span> FERN RALLY</a>
+      <div class="course"><span></span> REDWOOD CIRCUIT</div>
+      <div class="toolbar">
+        <button id="sound" class="utility" type="button" aria-pressed="true">♪ <span>Sound on</span></button>
+        <button id="pause" class="utility" type="button" hidden>Ⅱ <span>Pause</span></button>
+      </div>
+    </header>
+    <section class="stage" id="stage" aria-label="Fern Rally game">
+      <canvas id="view" aria-label="3D redwood racing course"></canvas>
+      <div id="cover" class="cover">
+        <div class="cover-inner">
+          <div class="overline"><span></span> REDWOOD CIRCUIT · 680 M</div>
+          <h1>FERN<br><em>RALLY.</em></h1>
+          <p>A slingshot, a pocket-sized buggy, and 680 metres of woodland trail.</p>
+          <button class="primary" id="start" type="button">START RUN <span aria-hidden="true">↗</span></button>
+          <div class="cover-best" id="coverBest" hidden></div>
+        </div>
+      </div>
+      <div id="hud" class="hud" hidden>
+        <div class="instrument">
+          <div class="readout"><strong id="speed">0</strong><small>KM/H</small></div>
+          <div class="boost-meter"><span id="boostFill"></span></div>
+          <small class="boost-label">BOOST</small>
+        </div>
+        <div class="progress">
+          <div class="progress-head"><small>COURSE</small><strong id="distance">0 / 680 M</strong></div>
+          <div class="progress-rail"><span id="progressFill"></span></div>
+        </div>
+        <div class="stats"><strong id="timer">0:00.0</strong><small id="tokens">0 PICKUPS</small></div>
+      </div>
+      <div id="notice" class="notice" aria-live="polite" hidden></div>
+      <div id="launch" class="launch" hidden>
+        <small>SLINGSHOT</small>
+        <div class="charge"><i></i><span id="marker"></span></div>
+        <button id="launchButton" type="button">HOLD TO CHARGE</button>
+        <div class="launch-help">Release in the gold zone</div>
+      </div>
+      <div id="touch" class="touch" hidden>
+        <div class="steer-buttons"><button type="button" data-control="left" aria-label="Steer left">‹</button><button type="button" data-control="right" aria-label="Steer right">›</button></div>
+        <button type="button" data-control="boost" aria-label="Boost">↯</button>
+      </div>
+      <div id="overlay" class="overlay" hidden>
+        <section class="dialog" aria-labelledby="dialogTitle">
+          <div class="overline" id="dialogLabel">REDWOOD CIRCUIT</div>
+          <h2 id="dialogTitle"></h2>
+          <p id="dialogText"></p>
+          <div id="results"></div>
+          <button class="primary" id="again" type="button"></button>
+          <button class="back" id="home" type="button">Main menu</button>
+        </section>
+      </div>
+    </section>
+    <footer class="controls">
+      <div><kbd>A</kbd> <kbd>D</kbd><span>or</span><kbd>←</kbd> <kbd>→</kbd><strong>Steer</strong></div>
+      <div><kbd>Space</kbd><strong>Launch / Boost</strong></div>
+      <div><kbd>Esc</kbd><strong>Pause</strong></div>
+      <div class="touch-help">Hold the launch button, then steer with the arrows.</div>
+      <div class="goal">FINISH LINE <span>680 M</span></div>
+    </footer>
+  </main>
+</body>
+</html>
