@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14122a">
+<title>Moto Riot • Arcade Racing</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="three.js"></script>
+<script defer src="race.js"></script>
+<script defer src="art.js"></script>
+<script defer src="city.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<main id="game" data-mode="grid">
+  <canvas id="world" aria-label="Motorcycle race on a sunset city expressway"></canvas>
+  <div id="grid">
+    <div id="route">
+      <i class="flag">&#xea38;</i>
+      <div><b id="course"></b><small id="details"></small></div>
+      <button id="shuffle" title="Generate new route" aria-label="Generate new route"><i>&#xe422;</i></button>
+    </div>
+    <h1><canvas id="logo" width="1800" height="430" aria-label="Moto Riot"></canvas></h1>
+    <button id="start" class="primary">Start race <i>&#xe12a;</i></button>
+  </div>
+  <section id="hud" aria-label="Live race">
+    <div id="rank"><small>Position</small><strong id="place"></strong><b> / 8</b></div>
+    <div id="track"><div><b id="timer"></b><b id="remaining"></b></div><div id="rail"><div id="progress"></div></div><i>&#xea38;</i></div>
+    <div id="stats">
+      <div><i>&#xe2a8;</i><span>Health</span><div class="meter"><div id="health"></div></div></div>
+      <div><i>&#xe2de;</i><span>Boost</span><div class="meter"><div id="nitro"></div></div></div>
+    </div>
+    <div id="speed"><div id="ticks"></div><strong id="kmh"></strong> <b>KM/H</b></div>
+    <div id="feedback" role="status"></div>
+    <div id="count"></div>
+    <div id="ability"><i>&#xe2de;</i> <b id="charge">Pulse</b></div>
+  </section>
+  <div id="loadout" role="group" aria-label="Choose gear">
+    <button data-gear="bat" title="Baseball bat • Knockback"><kbd>1</kbd> Bat</button>
+    <button data-gear="chain" title="Chain • Sweep"><kbd>2</kbd> Chain</button>
+    <button data-gear="mallet" title="Mallet • Stun"><kbd>3</kbd> Mallet</button>
+  </div>
+  <div id="keys">
+    <span><kbd>A</kbd><kbd>D</kbd>Steer</span>
+    <span><kbd>W</kbd>Gas</span>
+    <span><kbd>S</kbd>Brake</span>
+    <span><kbd>E</kbd>Swing</span>
+    <span><kbd>J</kbd>Punch</span>
+    <span><kbd>K</kbd>Kick</span>
+    <span><kbd>L</kbd>Pulse</span>
+    <span><kbd>Space</kbd>Boost</span>
+  </div>
+  <div id="touch">
+    <div class="hand">
+      <button data-code="KeyA" aria-label="Steer left">◀</button>
+      <button data-code="KeyD" aria-label="Steer right">▶</button>
+      <button data-code="KeyS">Brake</button>
+    </div>
+    <div class="hand">
+      <button data-code="KeyE">Swing</button>
+      <button id="swap" aria-label="Switch gear">Bat ⇄</button>
+      <button data-code="KeyJ">Punch</button>
+      <button data-code="KeyK">Kick</button>
+      <button data-code="KeyL">Pulse</button>
+      <button data-code="Space">Boost</button>
+    </div>
+  </div>
+  <section id="modal" hidden>
+    <div>
+      <small id="summary"></small>
+      <h2 id="heading"></h2>
+      <p id="info"></p>
+      <button class="primary" id="continue"></button>
+      <div class="links"><button id="restart">Restart</button><button id="menu">Main menu</button></div>
+    </div>
+  </section>
+  <nav>
+    <button id="sound" aria-label="Mute" title="Mute (M)"><i>&#xe44a;</i></button>
+    <button id="full" aria-label="Enter fullscreen" title="Fullscreen (F)"><i>&#xe0a6;</i></button>
+    <button id="pause" aria-label="Pause" title="Pause (Esc)"><i>&#xe39e;</i></button>
+  </nav>
+</main>
+</body>
+</html>
