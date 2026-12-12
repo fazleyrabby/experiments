@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "^/moto-riot$",
+      "status": 308,
+      "headers": {
+        "Location": "/moto-riot/"
+      }
+    },
+    {
+      "src": "^/moto-riot/$",
+      "dest": "/moto-riot/index.html"
+    },
+    {
       "src": "^/fern-rally$",
       "status": 308,
       "headers": {

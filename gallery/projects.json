@@ -1,5 +1,11 @@
 [
   {
+    "slug": "moto-riot",
+    "title": "Moto Riot",
+    "category": "Play",
+    "description": "Race seven rivals through a procedurally generated city at sunset. Punch, kick, or swing a chain from your bike, then hit the boost and make a break for the finish."
+  },
+  {
     "slug": "last-launch",
     "title": "Last Launch",
     "category": "Play",
