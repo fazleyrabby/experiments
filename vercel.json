@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "^/brick-doom$",
+      "status": 308,
+      "headers": {
+        "Location": "/brick-doom/"
+      }
+    },
+    {
+      "src": "^/brick-doom/$",
+      "dest": "/brick-doom/index.html"
+    },
+    {
       "src": "^/moto-riot$",
       "status": 308,
       "headers": {

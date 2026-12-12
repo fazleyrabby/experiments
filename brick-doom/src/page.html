@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#091411">
+<title>Doctor Doom · Latveria</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#e7bf74;--text:#f4ecdc;--muted:#bdcdc6;--edge:#bbc8d136;--pad:clamp(24px,3.4vw,70px)}
+body{margin:0;background:#091411;color:var(--text);font:14px system-ui,sans-serif;overflow:hidden}
+#scene{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+header,nav,footer,#hint,#views{position:fixed}
+header{top:var(--pad);left:var(--pad);pointer-events:none;text-shadow:0 2px 12px #111923}
+header .chapter{display:flex;align-items:center;gap:12px;font:600 11px system-ui;letter-spacing:.21em;text-transform:uppercase;color:var(--gold)}
+header svg{width:48px;height:27px;fill:currentColor}
+h1{font:normal clamp(38px,4.2vw,72px)/1.05 Georgia,serif;letter-spacing:.04em;margin:10px 0 6px}
+header p{color:var(--muted);margin:0;font:italic 18px Georgia,serif}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;transition:background .18s,color .18s}
+button:hover{background:#ced9ea17;color:white}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+nav{right:var(--pad);top:var(--pad);display:flex;background:#0f1e1ab8;border:1px solid var(--edge);border-radius:8px}
+nav button,#replay{width:44px}
+button[aria-pressed=true]{color:var(--gold)}
+#views{left:var(--pad);bottom:calc(var(--pad) + 64px);display:grid;justify-items:start}
+.detail #views{background:#0c1916ce;border-radius:6px}
+.detail #hint{visibility:hidden}
+#views button{font-size:13px;color:var(--muted);padding:0 9px 0 0;min-height:35px;text-shadow:0 1px 6px #091622}
+#views button:before{content:"";width:14px;height:1px;background:currentColor;transition:width .2s}
+#views button[aria-pressed=true],#views button:hover{color:var(--gold)}
+#views button[aria-pressed=true]:before{width:27px}
+#hint{left:var(--pad);bottom:var(--pad);font-size:12px;color:var(--muted);line-height:1.7;pointer-events:none}
+footer{bottom:max(21px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:min(486px,94vw);border:1px solid var(--edge);background:#0c1916ee;box-shadow:0 8px 26px #0004;border-radius:11px;padding:10px}
+#action{background:#ebcb8e;color:#211b14;font-size:14px;font-weight:600;border-radius:6px;width:142px;min-height:46px}
+#action:hover{background:#ffe1ac}
+#timeline{flex:1;min-width:0;padding-left:6px}
+#timeline div{display:flex;justify-content:space-between;font-size:12px;gap:5px}
+#count{color:var(--muted);font-variant-numeric:tabular-nums}
+input{display:block;width:100%;margin:0;height:20px;cursor:ew-resize;background:transparent;appearance:none;touch-action:none}
+input::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--gold) var(--progress),#435850 var(--progress));height:3px}
+input::-webkit-slider-thumb{appearance:none;border-radius:50%;background:var(--text);width:10px;height:10px;margin-top:-3.5px}
+input::-moz-range-track{background:#435850;height:3px}
+input::-moz-range-progress{background:var(--gold);height:3px}
+input::-moz-range-thumb{background:var(--text);width:10px;height:10px;border:0;border-radius:50%}
+#message{position:fixed;inset:0;display:grid;place-items:center;background:#091411;padding:28px;z-index:3}
+[hidden],body.clean :is(header,footer,#hint,#views,nav button:not(#hide)){display:none!important}
+body.clean nav{opacity:.5}
+@media (max-width:940px){#hint{display:none}}
+@media (max-aspect-ratio:1/1),(max-width:700px) and (orientation:portrait){
+ :root{--pad:18px} h1{font-size:34px;margin:3px 0}header p{font-size:15px}
+ header .chapter{font-size:9px;gap:7px}header svg{width:32px;height:20px}
+ nav button{width:38px}#hint{display:none}
+ #views{left:50%;transform:translateX(-50%);display:flex;bottom:max(82px,calc(env(safe-area-inset-bottom) + 66px));background:#0c1916b8;border-radius:6px}
+ #views button{white-space:nowrap;min-height:40px;padding:0 12px}#views button:before{display:none}
+ footer{gap:6px;padding:7px;bottom:max(14px,env(safe-area-inset-bottom))}
+ #action{width:112px;font-size:12px;gap:5px}#timeline div{font-size:11px}#replay{width:33px}
+}
+@media(max-width:380px){h1{font-size:28px}nav button{width:32px}#action{width:94px}#action svg{display:none}#timeline div{font-size:10px}}
+@media(max-height:540px) and (orientation:landscape){
+ :root{--pad:14px}h1{font-size:30px} header p{font-size:14px}header svg{width:32px}header .chapter{font-size:9px}#hint{display:none}
+ footer{bottom:6px;padding:4px;width:390px}#action{min-height:39px}#views{bottom:60px}
+}
+#poses{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#101919dc;border:1px solid var(--edge);border-radius:8px;display:flex;padding:3px}
+#poses button{border-radius:5px;min-height:36px;padding:0 14px;font-size:13px;color:#c5c9c8;white-space:nowrap}
+#poses button[aria-pressed=true]{background:#ffffff14;color:var(--gold)}
+body.clean #poses{display:none}
+@media(max-width:940px),(orientation:portrait){
+  #poses{top:auto;bottom:142px}
+  #poses button{padding:0 11px;font-size:12px;min-height:32px}
+  #views{display:flex;left:50%;transform:translateX(-50%);bottom:93px}
+  #views button{padding:0 9px;white-space:nowrap;font-size:12px}
+  #views button:before{display:none}
+}
+@media(max-width:940px) and (orientation:landscape){
+  #poses{left:auto;right:var(--pad);top:calc(var(--pad) + 50px);bottom:auto;transform:none}
+  #poses button{padding:0 7px}
+  #views{left:var(--pad);transform:none;display:grid;bottom:64px}
+}
+@media(max-width:390px){#poses button{padding:0 7px}#views button{padding:0 7px}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Three-dimensional Doctor Doom miniature. Drag to orbit and scroll or pinch to zoom."></canvas>
+<header>
+ <div class="chapter"><svg viewBox="0 0 42 30" aria-hidden="true"><path d="M3 7 12 12 15 4 21 10 27 4 30 12 39 7 34 21 8 21ZM9 23H33V26H9Z"/></svg>Latveria</div>
+ <h1>DOOM</h1><p>Victor von Doom</p>
+</header>
+<nav aria-label="Viewer settings">
+ <button id="spin" title="Turntable (T)" aria-label="Turntable" aria-pressed="false"></button>
+ <button id="sound" title="Assembly sound (M)" aria-label="Assembly sound" aria-pressed="false"></button>
+ <button id="save" title="Download assembled model (.glb)" aria-label="Download assembled model as GLB"></button>
+ <button id="hide" title="Hide controls (H)" aria-label="Hide controls" aria-pressed="false"></button>
+</nav>
+<div id="poses" role="group" aria-label="Pose">
+ <button data-pose="standing" aria-pressed="false">Standing</button>
+ <button data-pose="command" aria-pressed="true">Raised hand</button>
+ <button data-pose="summon" aria-pressed="false">Open palms</button>
+ <button data-pose="throne" aria-pressed="false">Throne</button>
+</div>
+<div id="views"  role="group" aria-label="Camera presets">
+ <button aria-pressed="true">Full figure</button><button aria-pressed="false">Mask</button><button aria-pressed="false">Mantle</button><button aria-pressed="false">Armor</button>
+</div>
+<div id="hint">Drag to orbit · Scroll to zoom<br>Double-click a piece to focus</div>
+<footer>
+ <button id="action" title="Play or pause (Space)"></button>
+ <div id="timeline"><div><span id="phase"></span><span id="count"></span></div>
+ <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="Assembly progress"></div>
+ <button id="replay" aria-label="Replay assembly" title="Replay assembly (R)"></button>
+</footer>
+<div id="message" role="status">Preparing the figure…<noscript>Enable JavaScript to view this model.</noscript></div>
+<!-- bundle -->
+</body>
+</html>

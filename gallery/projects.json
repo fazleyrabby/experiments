@@ -1,5 +1,11 @@
 [
   {
+    "slug": "brick-doom",
+    "title": "Doctor Doom",
+    "category": "Objects",
+    "description": "Take apart a Doctor Doom figure built entirely in Three.js. Switch between four poses, inspect the engraved armor and chain mail, or export your favorite pose as a 3D model."
+  },
+  {
     "slug": "moto-riot",
     "title": "Moto Riot",
     "category": "Play",
