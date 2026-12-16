@@ -24,6 +24,28 @@
       "dest": "/moto-riot/index.html"
     },
     {
+      "src": "^/batmobile-tumbler$",
+      "status": 308,
+      "headers": {
+        "Location": "/batmobile-tumbler/"
+      }
+    },
+    {
+      "src": "^/batmobile-tumbler/$",
+      "dest": "/batmobile-tumbler/index.html"
+    },
+    {
+      "src": "^/blackwater-relay$",
+      "status": 308,
+      "headers": {
+        "Location": "/blackwater-relay/"
+      }
+    },
+    {
+      "src": "^/blackwater-relay/$",
+      "dest": "/blackwater-relay/index.html"
+    },
+    {
       "src": "^/fern-rally$",
       "status": 308,
       "headers": {

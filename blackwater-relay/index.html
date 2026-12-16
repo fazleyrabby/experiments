@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A first-person expedition into a silent jungle relay station.">
+<title>Blackwater Relay</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="hud"><div id="task"></div><canvas id="map" width="176" height="176" aria-label="North-up proximity map"></canvas>
+  <div id="compass"><div id="cstrip"></div></div><div id="cmark"></div>
+  <div id="tl"><div class="row">
+    <div><div class="k">WAVE</div><div class="v num" id="wave">01</div></div>
+    <div><div class="k">HOSTILES</div><div class="v num" id="hostiles">0</div></div>
+  </div></div>
+  <div id="tr"><div class="k">SCORE</div><div class="v num" id="score">0</div></div>
+  <div id="feed"></div>
+  <div id="xh"><i class="h l"></i><i class="h r"></i><i class="v u"></i><i class="v d"></i><i class="c"></i></div>
+  <div id="hit"><i></i><i></i><i></i><i></i></div>
+  <div id="dmg"><i></i><i></i><i></i><i></i></div>
+  <div id="banner"><div class="t" id="bt">WAVE 01</div><div class="s" id="bs">HOSTILES INBOUND</div></div>
+  <div id="hint">R — RELOAD</div>
+  <div id="bl"><div class="k"><span>VITALS</span><span class="num" id="hpn">100</span></div><div id="hpbar"><div id="hpfill"></div></div></div>
+  <div id="br"><span class="num" id="mag">30</span><span class="num" id="res">/ 180</span><div id="wname">MK-7 CARBINE · AUTO · 5.56</div></div>
+</div>
+
+<div id="overlay">
+  <div id="panel"><div class="rule"></div>
+    <div class="eyebrow" id="eyebrow">FIELD OPERATIONS   /   MISSION 01</div>
+    <h1 id="title">BLACKWATER RELAY</h1>
+    <p id="blurb">At dawn the relay sent three heartbeats on a dead channel. Clear the survey camp. Reach the north mast before the signal goes dark.</p>
+    <div id="stats">
+      <div><div class="v num" id="sWave">0</div><div class="k">WAVE</div></div>
+      <div><div class="v num" id="sKills">0</div><div class="k">DESTROYED</div></div>
+      <div><div class="v num" id="sScore">0</div><div class="k">SCORE</div></div>
+    </div>
+    <details><summary>Field controls</summary><div id="keys">
+      <span><b>W A S D</b>MOVE</span><span><b>MOUSE</b>AIM</span><span><b>LMB</b>FIRE / SLASH</span><span><b>RMB</b>SIGHTS</span>
+      <span><b>1 / 2 / 3</b>CARBINE / SIDEARM / KNIFE</span><span><b>V</b>QUICK MELEE</span><span><b>C + V</b>SNEAK ATTACK WHEN PROMPTED</span>
+      <span><b>SHIFT</b>SPRINT</span><span><b>SPACE</b>JUMP</span><span><b>C</b>CROUCH</span><span><b>R</b>RELOAD</span><span><b>E</b>TAKE AMMO</span><span><b>F</b>FIELD LAMP</span><span><b>ESC</b>PAUSE</span>
+    </div>
+    </details><button id="go" disabled>Loading terrain</button><button hidden id="restart">Restart mission</button>
+    <div id="load">BUILDING TERRAIN</div>
+  </div>
+</div>
+<div id="fps"></div>
+
+<script defer src="game.bundle.js"></script></body></html>

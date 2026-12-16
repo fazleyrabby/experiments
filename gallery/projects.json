@@ -12,6 +12,18 @@
     "description": "Race seven rivals through a procedurally generated city at sunset. Punch, kick, or swing a chain from your bike, then hit the boost and make a break for the finish."
   },
   {
+    "slug": "batmobile-tumbler",
+    "title": "Batmobile Tumbler",
+    "category": "Play",
+    "description": "Orbit the Tumbler in the vehicle studio, then take it out for a night drive through rain-slick Gotham."
+  },
+  {
+    "slug": "blackwater-relay",
+    "title": "Blackwater Relay",
+    "category": "Play",
+    "description": "Explore a silent jungle survey station in first person. Follow the trail through the camp and reach the north relay mast."
+  },
+  {
     "slug": "last-launch",
     "title": "Last Launch",
     "category": "Play",
