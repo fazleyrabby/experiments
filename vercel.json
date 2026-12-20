@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "^/dust-raid$",
+      "status": 308,
+      "headers": {
+        "Location": "/dust-raid/"
+      }
+    },
+    {
+      "src": "^/dust-raid/$",
+      "dest": "/dust-raid/index.html"
+    },
+    {
       "src": "^/sundown$",
       "status": 308,
       "headers": {

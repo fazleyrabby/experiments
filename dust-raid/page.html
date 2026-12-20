@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <title>Dust Raid — Desert Rally</title>
+    <!-- css -->
+  </head>
+  <body>
+    <canvas id="world" aria-label="3D desert rally"></canvas>
+    <div id="shade"></div>
+    <header>
+      <button id="pause" aria-label="Pause race" title="Pause (Esc)" hidden><i class="pause"></i></button>
+      <button id="camera" aria-label="Switch camera" title="Switch camera (C)" hidden>
+        <i class="camera"></i>
+      </button>
+      <button id="sound" aria-label="Mute sound" title="Sound (M)">
+        <i class="speaker"></i><i class="waves"></i>
+      </button>
+      <button id="screen" aria-label="Toggle fullscreen" title="Fullscreen"><i class="screen"></i></button>
+    </header>
+    <main id="menu">
+      <section class="intro">
+        <div class="kicker"><i class="stripes"></i>Desert Rally</div>
+        <h1>Dust<br /><em>Raid</em></h1>
+        <nav id="modes" aria-label="Race mode">
+          <button id="single" aria-pressed="true">Single race</button>
+          <button id="series" aria-pressed="false">Championship</button>
+        </nav>
+        <section id="setup" aria-label="Race setup">
+          <div class="picker">
+            <button data-pick="car" data-step="-1" aria-label="Previous vehicle">‹</button>
+            <div aria-live="polite"><small>Vehicle</small><strong id="vehicle"></strong></div>
+            <button data-pick="car" data-step="1" aria-label="Next vehicle">›</button>
+          </div>
+          <div class="picker">
+            <button data-pick="stage" data-step="-1" aria-label="Previous track">‹</button>
+            <div aria-live="polite"><small>Track</small><strong id="trackName"></strong></div>
+            <button data-pick="stage" data-step="1" aria-label="Next track">›</button>
+          </div>
+        </section>
+        <div class="actions">
+          <button class="primary" id="start"><span>Start race</span><i class="arrows"></i></button>
+          <button id="controls"><i class="keys"></i><span>Controls</span></button>
+        </div>
+      </section>
+      <footer>
+        <div class="location">
+          <i class="pin"></i><span id="country"></span><b></b><span class="km"></span>
+        </div>
+        <div id="orbit"><i class="mouse"></i>Drag to orbit</div>
+      </footer>
+    </main>
+    <section id="hud" hidden>
+      <div class="rank">
+        Position<strong id="position">6<span> / 6</span></strong>
+      </div>
+      <div class="progress">
+        <div><span id="distance"></span><span class="km"></span></div>
+        <div class="track"><div id="bar"></div></div>
+        <time id="clock"></time>
+      </div>
+      <div class="dash">
+        <div id="speed"></div>
+        <div><span id="gear"></span>km/h</div>
+        <div class="track"><div id="rpm"></div></div>
+      </div>
+      <div id="note"></div>
+      <aside id="telemetry">
+        <div id="round"></div>
+        <div id="wear"><span>Damage</span><b id="damage">0%</b></div>
+        <div id="condition"><i></i></div>
+      </aside>
+      <div id="warning" hidden>Sandstorm</div>
+      <canvas id="route" width="300" height="362" aria-label="Upcoming bends and nearby cars"></canvas>
+      <button id="recover" aria-label="Recover vehicle">↻</button>
+      <div id="touch">
+        <button data-key="ArrowLeft" aria-label="Left">‹</button
+        ><button data-key="ArrowRight" aria-label="Right">›</button>
+        <button data-key="Space" aria-label="Handbrake">Slide</button
+        ><button data-key="ArrowDown" aria-label="Brake">Brake</button
+        ><button data-key="ArrowUp" aria-label="Accelerate">Gas</button>
+      </div>
+    </section>
+    <div id="overlay" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+        <div class="kicker"><i class="stripes"></i>Dust Raid</div>
+        <h2 id="heading">Controls</h2>
+        <div id="help">
+          <p>Accelerate <span>W &nbsp; / &nbsp; ↑</span></p>
+          <p>Brake & reverse <span>S &nbsp; / &nbsp; ↓</span></p>
+          <p>Steer <span>A &nbsp; D &nbsp; / &nbsp; ← &nbsp; →</span></p>
+          <p>Handbrake <span>Space</span></p>
+          <p>Camera <span>C</span></p>
+          <p>Recover vehicle <span>R</span></p>
+          <p>Pause <span>Esc</span></p>
+        </div>
+        <div id="results" hidden></div>
+        <div id="standings" hidden></div>
+        <button class="primary" id="resume">Back</button>
+        <button id="restart">Restart race</button>
+        <button id="home">Main menu</button>
+      </section>
+    </div>
+    <!-- js -->
+  </body>
+</html>

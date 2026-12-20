@@ -1,0 +1,13 @@
+{
+  "name": "dust-raid",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "three": "0.186.1" },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "@fontsource/kanit": "^5.2.0",
+    "esbuild": "0.28.2",
+    "sculta-3d": "0.4.7"
+  }
+}
