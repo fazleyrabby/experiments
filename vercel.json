@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "^/vertigo$",
+      "status": 308,
+      "headers": {
+        "Location": "/vertigo/"
+      }
+    },
+    {
+      "src": "^/vertigo/$",
+      "dest": "/vertigo/index.html"
+    },
+    {
       "src": "^/dust-raid$",
       "status": 308,
       "headers": {
