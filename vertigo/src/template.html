@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vertigo — The High Traverse</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#92b8d7;color:white;font:14px system-ui;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+nav{position:fixed;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));display:flex;gap:5px;opacity:0;transition:opacity .4s}
+nav.on,nav:hover,nav:focus-visible,nav:has(:focus-visible){opacity:1}
+button{width:40px;height:40px;border-radius:50%;background:#08121d66;border:1px solid #ffffff50;color:white;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(9px)}
+button:hover{background:#131c25bb}svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:18px}
+</style>
+<canvas aria-label="Vertigo. First-person mountain bike descent through a suspended city. Space pauses, R restarts, M toggles sound and F toggles fullscreen."></canvas>
+<audio preload="auto" loop src="data:audio/mpeg;base64,/* ride */"></audio>
+<nav class="on">
+<button id="sound" title="Sound (M)" aria-label="Enable sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="restart" title="Restart (R)" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 .8 6M4 4v6h6"/></svg></button>
+<button id="pause" title="Pause or play (Space)" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="symbol" d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
+<button id="full" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</nav>
+<script>/* bundle */</script>
+</html>
