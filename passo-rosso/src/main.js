@@ -1,0 +1,163 @@
+import {U,clamp,min,abs,lerp,exp} from './core.js'
+import {pipeline} from './render.js'
+import {makeCar,lamps} from './car.js'
+import {pose,followCamera} from './motion.js'
+import {createRun,step,motor,finish,autopilot,recover} from './drive.js'
+import {sound} from './sound.js'
+import {$,hud,icon,toast,time} from './hud.js'
+import {tireTrails} from './tracks.js'
+import {spray,gate} from './spray.js'
+
+const canvas=$('view')
+const {camera,fleet,draw,scene,quality}=pipeline(canvas)
+const view=followCamera(camera)
+const cars=[0xf4140b,0xffa20b,0x287dbc,0xededed,0x45625b,0x852830].map((color,i)=>{
+ const car=makeCar(i,color);fleet.add(car.root);return car
+})
+const options=[cars[0],makeCar(0,0x125bb7,1),makeCar(0,0xff7b10,2)]
+let garage=false,orbit=0,lastX=null
+const buttons=[...$('models').children]
+function choose(i){
+ run.drivers[0].model=i
+ $('spec').textContent=[
+  'RWD   /   V12   ·   High downforce, strongest dry braking',
+  'RWD   /   V8   ·   Wide steering angle, easy to drift',
+  'AWD   /   Turbo four   ·   Quick steering, winter tires'
+ ][i]
+ fleet.remove(cars[0].root)
+ cars[0]=options[i];fleet.add(cars[0].root)
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ for(const b of $('paints').children)b.setAttribute('aria-pressed',b.dataset.color===cars[0].paint.color.getHexString())
+ if(!garage)toast(buttons[i].textContent)
+ dirty=true
+}
+buttons.forEach((b,i)=>b.onclick=()=>choose(i))
+for(const [name,color] of Object.entries({Rosso:'f4140b',Amber:'ff7b10',Cobalt:'125bb7',Alpine:'eeeeed',Graphite:'282a31',Jade:'007763',Violet:'843eba'})){
+ const b=document.createElement('button');b.style.background='#'+color;b.title=name;b.setAttribute('aria-label',name);b.dataset.color=color
+ b.onclick=()=>{cars[0].paint.color.set('#'+color);choose(options.indexOf(cars[0]))}
+ $('paints').append(b)
+}
+function toggleGarage(){
+ garage=!garage;keys.clear();dirty=true
+ $('studio').hidden=!garage;$('hud').hidden=garage
+ if(garage){orbit=run.drivers[0].x>0?-.67:.67;choose(options.indexOf(cars[0]));toast('Drag to rotate')}
+}
+$('garage').onclick=$('apply').onclick=toggleGarage
+canvas.onpointerdown=e=>{if(garage){lastX=e.clientX;canvas.setPointerCapture(e.pointerId)}}
+canvas.onpointermove=e=>{if(garage&&lastX!==null){orbit+=(e.clientX-lastX)*.009;lastX=e.clientX;dirty=true}}
+canvas.onlostpointercapture=()=>lastX=null
+const trails=tireTrails(scene),vapor=spray(scene),banner=gate(scene,finish)
+let run=createRun(true),night=false,weather=0,angle=0,on=false,audio,elapsed=0,dirty=true
+const keys=new Set(),panel=$('panel')
+const views=['Chase','Hood','Tracking','High chase'],climates=['Clear','Rain','Snow']
+function switches(){
+ $('race').setAttribute('aria-pressed',run.racing);$('explore').setAttribute('aria-pressed',!run.racing)
+ $('standings').hidden=!run.racing
+ $('pad').hidden=run.racing
+ $('pilot').setAttribute('aria-pressed',run.auto);$('pilot').textContent=run.auto?'Auto drive':'Manual'
+ $('pilot').title='Toggle auto drive (X)'
+ icon('garage','garage','Garage (G)')
+ icon('light',night?'night':'day',night?'Switch to day (T)':'Switch to night (T)')
+ icon('weather',climates[weather].toLowerCase(),'Weather • '+climates[weather]+' (E)')
+ icon('angle','angle','Camera • '+views[angle]+' (C)')
+ icon('audio',on?'sound':'mute',on?'Mute audio (M)':'Enable audio (M)')
+ icon('pause','pause','Pause (P)');icon('help','help','Controls (?)')
+ dirty=true
+}
+function start(race,pad=false){
+ panel.close();keys.clear();run=createRun(race,options.indexOf(cars[0]),pad);switches()
+ if(pad)toast('Drift pad  ·  Throttle + steer + handbrake')
+}
+function display(title){
+ if(panel.open){if(!run.done)panel.close();return}
+ keys.clear()
+ $('title').textContent=title
+ $('keys').hidden=$('extras').hidden=run.done;$('hide').hidden=run.done
+ $('result').textContent=run.done?'Position '+run.rank+' of 6  •  '+time(run.time):''
+ $('resume').textContent=run.done?'Explore':'Resume'
+ panel.showModal()
+}
+$('pad').onclick=$('practice').onclick=()=>start(false,true)
+$('resetCar').onclick=()=>{recover(run);panel.close();dirty=true}
+$('resume').onclick=()=>run.done?start(false):panel.close()
+$('restart').onclick=()=>start(run.racing)
+$('hide').onclick=()=>{panel.close();$('hud').hidden=true}
+panel.oncancel=e=>{if(run.done)e.preventDefault()}
+$('race').onclick=()=>{if(!run.racing)start(true)}
+$('explore').onclick=()=>{if(run.racing)start(false)}
+$('light').onclick=()=>{night=!night;switches();toast(night?'Night':'Day')}
+$('weather').onclick=()=>{weather=(weather+1)%3;switches();toast(climates[weather])}
+$('angle').onclick=()=>{angle=(angle+1)%4;switches();toast(views[angle])}
+$('pause').onclick=()=>display('Paused')
+$('help').onclick=()=>display('Controls')
+$('audio').onclick=()=>{audio??=sound();on=!on;if(on)audio.ctx.resume();switches();toast(on?'Sound on':'Muted')}
+function auto(value){autopilot(run,value);switches();toast(value?'Auto drive':'Manual drive')}
+$('pilot').onclick=()=>auto(!run.auto)
+canvas.onclick=()=>{if(!garage)$('hud').hidden=false}
+function key(k){
+ if(panel.open)return
+ if(run.auto)auto(false)
+ keys.add(k)
+}
+const controls={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
+const shortcuts={t:'light',e:'weather',c:'angle',m:'audio',x:'pilot'}
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return
+ let k=e.key.toLowerCase();k=controls[k]||k
+ if(!panel.open&&!e.repeat){
+  if(k==='g'||(garage&&(k==='escape'||k==='enter'))){toggleGarage();return}
+  if(['1','2','3'].includes(k)){choose(+k-1);return}
+ }
+ if(garage)return
+ if(['w','a','s','d',' '].includes(k)){e.preventDefault();key(k);return}
+ if(e.repeat)return
+ if(k==='p'||k==='?'||k==='escape'&&!panel.open){e.preventDefault();display(k==='?'?'Controls':'Paused');return}
+ if(k==='j'){start(false,true);return}
+ if(k==='b'&&!run.done){recover(run);dirty=true;toast('Back on road');return}
+ if(k==='r'){start(run.racing);return}
+ if(panel.open)return
+ if(shortcuts[k])$(shortcuts[k]).click()
+ if(k==='h')$('hud').hidden=!$('hud').hidden
+ if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
+})
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys.delete(controls[k]||k)})
+addEventListener('blur',()=>keys.clear())
+for(const control of document.querySelectorAll('[data-key]')){
+ control.onpointerdown=e=>{control.setPointerCapture(e.pointerId);key(control.dataset.key)}
+ control.onlostpointercapture=()=>keys.delete(control.dataset.key)
+}
+addEventListener('resize',()=>dirty=true)
+document.addEventListener('visibilitychange',()=>{if(audio)document.hidden?audio.ctx.suspend():on&&audio.ctx.resume()})
+
+function render(dt){
+ const d=run.drivers[0]
+ cars.forEach((car,i)=>{
+  const driver=run.drivers[i]
+  car.root.visible=!!driver&&(!garage||i===0)&&abs(driver.s-d.s)<310
+  if(car.root.visible)pose(driver,car,garage)
+  else U.cars.value[i].set(1e6,1e6,0)
+ })
+ banner.visible=run.racing&&finish-d.s<340
+ lamps(U.night.value,U.cloud.value,U.brake.value)
+ view(d,cars[0],garage,orbit,angle,dt);vapor(run,garage);trails(run,garage)
+ draw(d.s,garage?0:d.velocity,angle);hud(run,motor(d))
+ canvas.dataset.ready='true'
+}
+function advance(dt){
+ elapsed+=dt;U.tick.value=elapsed
+ for(let remain=dt;remain>0&&!run.done;remain-=1/100)step(run,keys,min(remain,.01),U.wet.value,U.snow.value)
+ const fade=(u,t,k)=>u.value=lerp(u.value,Number(t),1-exp(-dt*k))
+ fade(U.night,night,2.5);fade(U.wet,weather===1,2.1);fade(U.snow,weather===2,1.75)
+ U.cloud.value=U.wet.value*.94+U.snow.value*.32
+ if(run.done)display('Sprint complete')
+}
+let last=0
+function frame(now){
+ const dt=last?clamp((now-last)*.001,0,.099):0;last=now
+ if(!garage&&!panel.open&&!document.hidden){quality(dt);advance(dt);dirty=true}
+ const p=run.drivers[0]
+ audio?.update(run,motor(p).rpm,U.wet.value,U.snow.value,U.night.value,on&&!garage&&!panel.open)
+ if(dirty){render(dt);dirty=false}
+ requestAnimationFrame(frame)
+}
+switches();requestAnimationFrame(frame)

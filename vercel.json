@@ -2,6 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "^/passo-rosso$",
+      "status": 308,
+      "headers": {
+        "Location": "/passo-rosso/"
+      }
+    },
+    {
+      "src": "^/passo-rosso/$",
+      "dest": "/passo-rosso/index.html"
+    },
+    {
       "src": "^/vertigo$",
       "status": 308,
       "headers": {

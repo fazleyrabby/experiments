@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Passo Rosso • Alpine Run</title>
+<meta name="description" content="Race five rivals through a mountain pass or explore solo. Pick a car, change the weather and practice drifting.">
+<meta property="og:title" content="Passo Rosso • Alpine Run">
+<meta property="og:description" content="Race five rivals through a mountain pass or explore solo. Pick a car, change the weather and practice drifting.">
+<meta property="og:image" content="https://experiments.fazleyrabbi.xyz/gallery/previews/passo-rosso.webp">
+<meta property="og:image:alt" content="Three race cars rounding a forest bend beside a waterfall.">
+<meta name="twitter:card" content="summary_large_image">
+<!-- style -->
+</head>
+<body>
+<canvas id="view" aria-label="Passo Rosso driving scene"></canvas>
+<div id="hud">
+<header>
+ <div class="brand"><svg viewBox="0 0 59 36" fill="currentColor"><path d="M0 33 19 3h11L11 33zM16 33 35 3h11L27 33zM32 33 47 10l6 9-9 14z"/></svg>PASSO <strong>ROSSO</strong></div>
+ <nav aria-label="Drive mode"><button id="race" aria-pressed="true">Race</button><button id="explore" aria-pressed="false">Explore</button></nav>
+ <div id="tools">
+  <button id="garage"></button><button id="light"></button><button id="weather"></button><button id="angle"></button><button id="audio"></button><button id="pause"></button><button id="help"></button>
+ </div>
+</header>
+<button id="pad" hidden title="Start practice (J)">Drift pad ↗</button>
+<section id="standings" class="raceOnly">
+ <div><label>Position</label><b id="rank">6</b><em> / 6</em></div>
+ <div><label>Sprint</label><b id="progress">0</b><em>%</em></div>
+ <div id="clock">00:00.000</div>
+</section>
+<div id="route"><canvas id="map" width="480" height="400"></canvas><span><i></i><span id="distance"></span></span></div>
+<div id="dash">
+ <div id="slip"></div><div id="rev"></div><div class="readout"><b id="speed">166</b><div><em id="gear">4</em>KM/H</div></div>
+ <button id="pilot" aria-pressed="true">Auto drive</button>
+</div>
+<div id="touch"><div><button data-key="a">‹</button><button data-key="d">›</button></div><div><button data-key=" " id="hand" aria-label="Handbrake">Drift</button><button data-key="s" aria-label="Brake or reverse">−</button><button data-key="w">+</button></div></div>
+</div>
+<aside id="studio" hidden>
+ <div id="models"><button>Vento V12</button><button>Corsa GT</button><button>Neve RX</button></div>
+ <div id="spec"></div>
+ <div class="finish"><div id="paints"></div><button id="apply">Drive ›</button></div>
+</aside>
+<div id="toast" role="status"></div>
+<dialog id="panel">
+ <h2 id="title">Controls</h2>
+ <div id="keys">
+  <p>Gas / brake to reverse <span>W S &nbsp; ↑ ↓</span></p>
+  <p>Steer <span>A D &nbsp; ← →</span></p>
+  <p>Handbrake <span>Space</span></p>
+  <p>Toggle auto drive <span>X</span></p>
+  <p>Garage / change car <span>G / 1 2 3</span></p>
+  <p>Time / weather <span>T / E</span></p>
+  <p>Camera / sound <span>C / M</span></p>
+  <p>Hide display / fullscreen <span>H / F</span></p>
+  <p>Pause / restart <span>P / R</span></p>
+  <small>Hold S past a stop to reverse. Hold W to drive forward. Tap Space while turning to slide, then countersteer. Tap the road to restore a hidden display.</small>
+ </div>
+ <div id="extras"><button id="practice">Drift pad · J</button><button id="resetCar">Recover · B</button></div>
+ <div id="result"></div>
+ <footer><button id="resume">Resume</button><button id="restart">Restart</button><button id="hide">Hide HUD</button></footer>
+</dialog>
+<!-- bundle --></body></html>
