@@ -14,6 +14,23 @@ A manual sprint earns a personal best for the current car, weather and start typ
 
 In Explore, the first fork follows the bridge. Drive left for **Lago**, the lakeside road, or right for **Bosco**, a 23 m forest climb. On auto drive press **Q** or use the on-screen route buttons before the split. The two roads merge again, and the choice repeats farther along the pass.
 
+## Bosco hill climb
+
+Select **Climb** or press **U** for a solo standing start on the forest branch. The course runs 246 m from the hollow to the crest and gains 24 m of elevation. The halfway split shows your time or the difference from your personal best. Press **R** to retry. The same manual driving rules apply, with separate ghost records for each car and weather combination.
+
+## Gamepad
+
+Press a button on a connected standard-mapped gamepad to wake it in the browser. The left stick steers with a 13% dead zone and a progressive response. The right trigger controls throttle, and the left trigger brakes or selects reverse when held through a stop. Keyboard and touch steering ramp up gradually at speed and return to centre quickly. The game pauses if the active controller disconnects.
+
+| Action | Standard gamepad (Xbox labels) |
+| --- | --- |
+| Handbrake / recover | A / B |
+| Camera / auto drive | X / Y |
+| Weather / day or night | LB / RB |
+| Hill climb / grid start | D-pad up / down |
+| Lake / forest in Explore auto drive | D-pad left / right |
+| Pause, resume, retry after finish | Menu |
+
 ## Driving
 
 The mid-engine Vento V12 has the strongest dry brakes and acceleration. The front-heavy Corsa GT has a wider steering angle and breaks rear traction more readily under power. The Neve RX splits drive between both axles and retains more grip in poor conditions.
@@ -25,6 +42,7 @@ Press **J** for solo practice. This leaves the current race and places the selec
 | Action | Key |
 | --- | --- |
 | Standing sprint / toggle personal best ghost | Z / Y |
+| Bosco hill climb | U |
 | Choose Explore route on auto drive | Q |
 | Garage | G |
 | Vento V12, Corsa GT, Neve RX | 1, 2, 3 |
@@ -43,7 +61,7 @@ The garage pauses the simulation. Drag on the scene to orbit, select a model and
 
 ## Development
 
-Use `npm ci` and `npm test` to rebuild the single file and test all nine car and weather combinations, stopping distance, spins, reverse, cruise, driver handover, race starts, suspension, weather, route transitions in both directions, ghost recording, road seams and bridge clearance. Use `npm run build` after editing the source.
+Use `npm ci` and `npm test` to rebuild the single file and test all nine car and weather combinations, stopping distance, spins, reverse, cruise, driver handover, race starts, suspension, weather, route transitions in both directions, ghost recording, road seams bridge clearance, analog input and timed climbs. Use `npm run build` after editing the source.
 
 - `src/car.js` builds each car. A future imported model can implement the same root, shell, wheels, paint, tail, reverse and hood interface. Forward is negative Z. Wheel radius is 0.354 m, and the road is at local Y = 0.
 - `src/drive.js` models wheel slip, axle loads, yaw inertia, road grade, car contact and race state. Cruise adds steering and lateral stability assistance. This is an arcade model tuned for keyboard and touch. `src/contact.js` evaluates surface conditions and spring loads. `src/records.js` samples the player at 10 Hz and `src/ghost.js` renders the replay without collisions. `src/math.js` defines the road.

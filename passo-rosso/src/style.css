@@ -72,7 +72,7 @@ footer{gap:6px;margin-top:18px}footer button{border-radius:5px;flex:1;background
 #timing>div,#junction,#starts{display:flex;gap:5px}
 #timing button,#junction button,#starts button{background:#0d1522ca;border:1px solid #fff2;border-radius:5px;padding:8px 10px;font-size:10px;letter-spacing:.075em}
 #timing button:hover,#junction button:enabled:hover,#starts button:hover{background:#cc3529}
-#best{display:block;color:#a6efff;font-size:13px;font-weight:600;letter-spacing:.05em;margin-bottom:8px}
+#splitTime,#best{display:block;color:#a6efff;font-size:13px;font-weight:600;letter-spacing:.05em;margin-bottom:8px}
 #ghost[aria-pressed=true]{color:#a6efff}
 #junction,#cue,#count{position:absolute;left:50%;transform:translateX(-50%);top:22%;white-space:nowrap}
 #junction button[aria-pressed=true]{background:#fff;color:#0e1827;text-shadow:none}
@@ -83,3 +83,7 @@ footer{gap:6px;margin-top:18px}footer button{border-radius:5px;flex:1;background
 #result{line-height:1.7;font-size:14px}
 @media(max-width:560px){#junction{top:29%}#cue{top:37%}#count{top:34%}#timing button{padding:7px;font-size:9px}#toast{top:16%;left:auto;right:12px;transform:none;font-size:11px;max-width:48%}}
 @media(max-height:550px){#junction{top:28%}#toast{top:16%}}
+@media(max-width:940px){header{gap:12px}nav button{padding:0 10px}}
+@media(max-width:560px){header{gap:4px}nav button{font-size:9px;padding:0 6px}#tools button{width:26px}}
+@media(max-width:380px){nav button{padding:0 4px;letter-spacing:.07em}#tools button{width:23px}}
+@media(max-width:336px){body{--edge:7px}#tools button{width:21px}nav button{font-size:8px}}

@@ -56,15 +56,15 @@ export function spray(scene){
   }
  }
 }
-export function gate(scene,s){
+export function gate(scene,s,path=0){
  const group=new T.Group();scene.add(group)
- group.position.copy(point(s));group.rotation.y=-Math.atan(slope(s))
+ group.position.copy(point(s,0,0,path));group.rotation.y=-Math.atan(slope(s,path))
  const frame=lambert(0x292934)
  for(const sign of [-1,1])box(group,frame,sign*5.36,3,0,.23,6,.3)
  box(group,frame,0,5.65,0,11,.91,.3)
  const map=canvasMap(1536,128,(ctx,w,h)=>{
   ctx.fillStyle='#dd231b';ctx.fillRect(0,0,w,h);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='italic 900 85px Arial'
-  ctx.fillText('PASSO ROSSO    /    FINISH',w/2,96)
+  ctx.fillText(path?'BOSCO    /    SUMMIT':'PASSO ROSSO    /    FINISH',w/2,96)
   for(let x=0;x<7;x++)for(let y=0;y<4;y++){
    ctx.fillStyle=(x+y)%2?'white':'#242530'
    ctx.fillRect(x*32,y*32,32,32);ctx.fillRect(w-32*(x+1),y*32,32,32)

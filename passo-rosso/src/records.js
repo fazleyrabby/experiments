@@ -5,9 +5,9 @@ import {lerp,min,wrap} from './math.js'
 const stride=6
 const memory=new Map()
 export function beginRecord(run,weather,storage){
- if(!run.racing)return
+ if(!run.racing&&!run.hill)return
  const model=run.drivers[0].model
- const key='passo-rosso.v2.'+[model,weather,+run.standing].join('.')
+ const key=(run.hill?'passo-rosso.bosco.v1.':'passo-rosso.v2.')+[model,weather,+run.standing].join('.')
  let best=memory.get(key)
  try{
   storage??=globalThis.localStorage
@@ -33,7 +33,7 @@ export function capture(run){
    Math.round(d.steer*1000),Math.round(d.roll*1000),Math.round(d.pitch*1000))
  }
  if(!run.done||!r.manual||r.best&&run.time>=r.best.time)return
- const data={time:run.time,frames:r.frames}
+ const data={time:run.time,split:run.split,frames:r.frames}
  memory.set(r.key,data)
  r.saved=true
  try{r.storage.setItem(r.key,JSON.stringify(data))}catch{r.sessionOnly=true}

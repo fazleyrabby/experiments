@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Passo Rosso • Alpine Run</title>
-<meta name="description" content="Race five rivals through a mountain pass or explore solo. Pick a car, change the weather and practice drifting.">
+<meta name="description" content="Race five rivals, tackle the timed Bosco hill climb or explore solo. Drive three cars in changing weather with a gamepad, keyboard or touch.">
 <meta property="og:title" content="Passo Rosso • Alpine Run">
-<meta property="og:description" content="Race five rivals through a mountain pass or explore solo. Pick a car, change the weather and practice drifting.">
+<meta property="og:description" content="Race five rivals, tackle the timed Bosco hill climb or explore solo. Drive three cars in changing weather with a gamepad, keyboard or touch.">
 <meta property="og:image" content="https://experiments.fazleyrabbi.xyz/gallery/previews/passo-rosso.webp">
 <meta property="og:image:alt" content="Three race cars rounding a forest bend beside a waterfall.">
 <meta name="twitter:card" content="summary_large_image">
@@ -17,17 +17,17 @@
 <div id="hud">
 <header>
  <div class="brand"><svg viewBox="0 0 59 36" fill="currentColor"><path d="M0 33 19 3h11L11 33zM16 33 35 3h11L27 33zM32 33 47 10l6 9-9 14z"/></svg>PASSO <strong>ROSSO</strong></div>
- <nav aria-label="Drive mode"><button id="race" aria-pressed="true">Race</button><button id="explore" aria-pressed="false">Explore</button></nav>
+ <nav aria-label="Drive mode"><button id="race" aria-pressed="true">Race</button><button id="explore" aria-pressed="false">Explore</button><button id="hill" aria-pressed="false" title="Bosco hill climb (U)">Climb</button></nav>
  <div id="tools">
   <button id="garage"></button><button id="light"></button><button id="weather"></button><button id="angle"></button><button id="audio"></button><button id="pause"></button><button id="help"></button>
  </div>
 </header>
 <button id="pad" hidden title="Start practice (J)">Drift pad ↗</button>
 <section id="standings" class="raceOnly">
- <div><label>Position</label><b id="rank">6</b><em> / 6</em></div>
- <div><label>Sprint</label><b id="progress">0</b><em>%</em></div>
+ <div><label id="rankLabel">Position</label><b id="rank">6</b><em id="rankUnit"> / 6</em></div>
+ <div><label id="event">Sprint</label><b id="progress">0</b><em>%</em></div>
  <div id="clock">00:00.000</div>
- <div id="timing"><span id="best"></span><div><button id="grid">Grid start · Z</button><button id="ghost" aria-pressed="true">Ghost · Y</button></div></div>
+ <div id="timing"><span id="splitTime" hidden></span><span id="best"></span><div><button id="grid">Grid start · Z</button><button id="ghost" aria-pressed="true">Ghost · Y</button></div></div>
 </section>
 <div id="junction" hidden><button id="lake">↖ Lake</button><button id="climb">Forest ↗</button></div>
 <div id="cue" hidden></div><div id="count" hidden></div>
@@ -51,6 +51,7 @@
   <p>Steer <span>A D &nbsp; ← →</span></p>
   <p>Handbrake <span>Space</span></p>
   <p>Grid start / best ghost <span>Z / Y</span></p>
+  <p>Bosco hill climb <span>U</span></p>
   <p>Explore route on auto <span>Q</span></p>
   <p>Toggle auto drive <span>X</span></p>
   <p>Garage / change car <span>G / 1 2 3</span></p>
@@ -58,6 +59,7 @@
   <p>Camera / sound <span>C / M</span></p>
   <p>Hide display / fullscreen <span>H / F</span></p>
   <p>Pause / restart <span>P / R</span></p>
+  <small><b>Gamepad</b> · Left stick to steer, RT to accelerate, LT to brake or reverse. A drifts, B recovers, X changes camera, Y toggles auto. D-pad up starts the climb, down starts a grid race. Menu pauses or retries after a finish.</small>
   <small>Hold S past a stop to reverse. Hold W to drive forward. Tap Space while turning to slide, then countersteer. Steer into either road at the fork. For a personal best, drive manually from the grid or take over within 3 seconds of a rolling start. Keep the same car and weather and avoid recovery.</small>
  </div>
  <div id="extras"><button id="practice">Drift pad · J</button><button id="resetCar">Recover · B</button></div>

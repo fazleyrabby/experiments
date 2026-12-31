@@ -1,6 +1,7 @@
+import {readPad} from './src/gamepad.js'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
-import {createRun,step,motor,finish,distance,specs,autopilot,recover} from './src/drive.js'
+import {createRun,createHill,hillStart,hillFinish,hillDistance,hillLength,step,motor,finish,distance,specs,autopilot,recover} from './src/drive.js'
 import {angle,shoulder,bridgeAt,grade,shared,lake,forest,roadFrame} from './src/math.js'
 import {terrain} from './src/road.js'
 import {surfaceAt,friction,contacts} from './src/contact.js'
@@ -204,3 +205,57 @@ beginRecord(auto,0,storage);simulate(auto,'',4);capture(auto)
 assert.ok(!auto.record.valid)
 assert.equal(db.size,1)
 console.log('Handover, standing grid, surface grip, suspension, both forks and ghost recordings passed.')
+
+// Standard controls are continuous, but one press should switch modes once.
+const pad={axes:[.09],buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
+assert.equal(readPad(pad).active,false)
+pad.axes[0]=-.58
+pad.buttons[7].value=.51
+pad.buttons[12].pressed=true
+const half=readPad(pad)
+assert.deepEqual(half.pressed,['climb'])
+assert.deepEqual(readPad(pad,half.held).pressed,[])
+assert.ok(half.steer<0&&half.steer>-.58&&half.gas>.4&&half.gas<.55)
+const blank=new Set()
+function analogDrive(input,initial=0){
+ const run=createRun(false,0,true),d=run.drivers[0]
+ d.velocity=d.along=d.forward=initial
+ for(let i=0;i<80;i++)step(run,blank,.01,0,0,input)
+ return d
+}
+const slow=analogDrive({...half,steer:0}),fast=analogDrive({...half,steer:0,gas:1})
+assert.ok(slow.velocity>0&&slow.velocity<fast.velocity)
+assert.ok(analogDrive({...half,steer:0,gas:0,brake:.33},20).velocity>
+          analogDrive({...half,steer:0,gas:0,brake:1},20).velocity)
+assert.ok(analogDrive({...half,gas:0,brake:.8}).reverse)
+assert.ok(analogDrive(half).steer<0)
+assert.ok(analogDrive({...half,hand:true}).hand)
+assert.equal(hillDistance(hillStart),0)
+assert.equal(hillDistance(hillFinish),hillLength)
+assert.equal(Math.round(hillLength),246)
+for(let model=0;model<3;model++)for(let w=0;w<3;w++){
+ const trial=createHill(model)
+ assert.equal(trial.drivers.length,1)
+ assert.equal(trial.drivers[0].path,forest)
+ assert.ok(!trial.auto)
+ autopilot(trial,true)
+ simulate(trial,'',40,w)
+ assert.ok(trial.done&&trial.split>0&&trial.split<trial.time)
+ assert.ok(trial.drivers[0].s>=hillFinish)
+}
+const climb=createHill(0)
+beginRecord(climb,0,storage)
+for(let i=0;i<3500&&!climb.done;i++){
+ step(climb,blank,.01,0,0,{steer:0,gas:1,brake:0,hand:false})
+ capture(climb)
+}
+assert.ok(climb.done&&climb.record.saved)
+const retry=createHill()
+beginRecord(retry,0,storage)
+assert.equal(retry.record.best.time,climb.time)
+assert.equal(retry.record.best.split,climb.split)
+assert.equal(playback(retry.record.best,0).s,hillStart)
+const sprint=createRun(true,0,false,true)
+beginRecord(sprint,0,storage)
+assert.ok(!sprint.record.best)
+console.log('Analog inputs, all nine hill climbs, split timing and event-specific personal bests passed.')

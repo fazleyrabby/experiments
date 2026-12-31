@@ -2,7 +2,7 @@ import {U,clamp,min,abs,lerp,exp,lake,forest,shared} from './core.js'
 import {pipeline} from './render.js'
 import {makeCar,lamps} from './car.js'
 import {pose,followCamera} from './motion.js'
-import {createRun,step,motor,finish,autopilot,recover} from './drive.js'
+import {createRun,createHill,hillFinish,step,motor,finish,autopilot,recover} from './drive.js'
 import {sound} from './sound.js'
 import {$,hud,icon,toast,time} from './hud.js'
 import {tireTrails} from './tracks.js'
@@ -10,6 +10,7 @@ import {spray,gate} from './spray.js'
 
 import {beginRecord,capture,invalidate} from './records.js'
 import {ghost} from './ghost.js'
+import {gamepads} from './gamepad.js'
 const canvas=$('view')
 const {camera,fleet,draw,scene,quality}=pipeline(canvas)
 const view=followCamera(camera)
@@ -55,15 +56,22 @@ canvas.onpointerdown=e=>{if(garage){lastX=e.clientX;canvas.setPointerCapture(e.p
 canvas.onpointermove=e=>{if(garage&&lastX!==null){orbit+=(e.clientX-lastX)*.009;lastX=e.clientX;dirty=true}}
 canvas.onlostpointercapture=()=>lastX=null
 const trails=tireTrails(scene),vapor=spray(scene),banner=gate(scene,finish)
+const summit=gate(scene,hillFinish,forest)
+const poll=gamepads()
+let controller=null,drivingPad=false,waitNeutral=false
 let run=createRun(true),night=false,weather=0,angle=0,on=false,audio,elapsed=0,dirty=true
 beginRecord(run,weather)
 const keys=new Set(),panel=$('panel')
 const views=['Chase','Hood','Tracking','High chase'],climates=['Clear','Rain','Snow']
 function switches(){
- $('race').setAttribute('aria-pressed',run.racing);$('explore').setAttribute('aria-pressed',!run.racing)
- $('standings').hidden=!run.racing
+ $('race').setAttribute('aria-pressed',run.racing);$('explore').setAttribute('aria-pressed',!run.racing&&!run.hill)
+ $('hill').setAttribute('aria-pressed',!!run.hill)
+ $('rankLabel').textContent=run.hill?'Elevation':'Position'
+ $('rankUnit').textContent=run.hill?' m':' / 6'
+ $('event').textContent=run.hill?'Bosco':'Sprint'
+ $('standings').hidden=!run.racing&&!run.hill
  $('ghost').setAttribute('aria-pressed',showGhost)
- $('pad').hidden=run.racing
+ $('pad').hidden=run.racing||!!run.hill
  $('lake').disabled=$('climb').disabled=!run.auto
  $('pilot').setAttribute('aria-pressed',run.auto);$('pilot').textContent=run.auto?'Auto drive':'Manual'
  $('pilot').title='Toggle auto drive (X)'
@@ -75,8 +83,11 @@ function switches(){
  icon('pause','pause','Pause (P)');icon('help','help','Controls (?)')
  dirty=true
 }
-function start(race,pad=false,standing=false){
- panel.close();keys.clear();run=createRun(race,options.indexOf(cars[0]),pad,standing)
+function start(race,pad=false,standing=false,hill=false){
+ panel.close();keys.clear()
+ const model=options.indexOf(cars[0])
+ run=hill?createHill(model):createRun(race,model,pad,standing)
+ drivingPad=false;waitNeutral=false
  U.wet.value=run.residual=+(weather===1);U.snow.value=+(weather===2)
  U.cloud.value=U.wet.value*.94+U.snow.value*.32
  beginRecord(run,weather);switches()
@@ -89,17 +100,18 @@ function display(title){
  $('keys').hidden=$('extras').hidden=run.done;$('hide').hidden=run.done
  const r=run.record
  const status=r?.saved?'New personal best'+(r.sessionOnly?' (this session)':''):r?.valid&&r.manual&&r.best?'PB '+time(r.best.time):'Unranked run'
- $('result').textContent=run.done?'Position '+run.rank+' of 6  •  '+time(run.time)+'  •  '+status:''
+ const result=run.hill?'Bosco  •  ½ '+time(run.split):('Position '+run.rank+' of 6')
+ $('result').textContent=run.done?result+'  •  '+time(run.time)+'  •  '+status:''
  $('starts').hidden=!run.racing
  $('resume').textContent=run.done?'Explore':'Resume'
  panel.showModal()
 }
-$('grid').onclick=()=>start(true,false,!run.standing)
+$('grid').onclick=()=>run.hill?restart():start(true,false,!run.standing)
 $('standing').onclick=()=>start(true,false,true)
 $('rolling').onclick=()=>start(true)
 $('ghost').onclick=()=>{showGhost=!showGhost;switches();toast(showGhost?'Ghost on':'Ghost off')}
 function chooseRoad(path){
- if(run.racing||run.drivers[0].path!==shared||!run.auto)return
+ if(run.racing||run.hill||run.drivers[0].path!==shared||!run.auto)return
  run.choice=path;toast(path===forest?'Bosco · Forest climb':'Lago · Lakeside')
 }
 $('lake').onclick=()=>chooseRoad(lake)
@@ -107,11 +119,13 @@ $('climb').onclick=()=>chooseRoad(forest)
 $('pad').onclick=$('practice').onclick=()=>start(false,true)
 $('resetCar').onclick=()=>{invalidate(run);recover(run);panel.close();dirty=true}
 $('resume').onclick=()=>run.done?start(false):panel.close()
-$('restart').onclick=()=>start(run.racing,run.pad,run.standing)
+function restart(){start(run.racing,run.pad,run.standing,run.hill)}
+$('restart').onclick=restart
 $('hide').onclick=()=>{panel.close();$('hud').hidden=true}
 panel.oncancel=e=>{if(run.done)e.preventDefault()}
 $('race').onclick=()=>{if(!run.racing)start(true)}
-$('explore').onclick=()=>{if(run.racing)start(false)}
+$('explore').onclick=()=>{if(run.racing||run.hill)start(false)}
+$('hill').onclick=()=>start(false,false,true,true)
 $('light').onclick=()=>{night=!night;switches();toast(night?'Night':'Day')}
 $('weather').onclick=()=>{weather=(weather+1)%3
  if(run.time===0)beginRecord(run,weather)
@@ -121,7 +135,10 @@ $('angle').onclick=()=>{angle=(angle+1)%4;switches();toast(views[angle])}
 $('pause').onclick=()=>display('Paused')
 $('help').onclick=()=>display('Controls')
 $('audio').onclick=()=>{audio??=sound();on=!on;if(on)audio.ctx.resume();switches();toast(on?'Sound on':'Muted')}
-function auto(value){autopilot(run,value);if(value)invalidate(run);switches();toast(value?'Auto drive':'Manual drive')}
+function auto(value){
+ autopilot(run,value)
+ if(value){invalidate(run);waitNeutral=!!controller?.active;drivingPad=false}
+ switches();toast(value?'Auto drive':'Manual drive')}
 $('pilot').onclick=()=>auto(!run.auto)
 canvas.onclick=()=>{if(!garage)$('hud').hidden=false}
 function key(k){
@@ -143,12 +160,13 @@ addEventListener('keydown',e=>{
  if(e.repeat)return
  if(k==='p'||k==='?'||k==='escape'&&!panel.open){e.preventDefault();display(k==='?'?'Controls':'Paused');return}
  if(k==='z'){start(true,false,true);return}
+ if(k==='u'){$('hill').click();return}
  if(k==='j'){start(false,true);return}
  if(k==='b'&&!run.done){invalidate(run);recover(run);dirty=true;toast('Back on road');return}
- if(k==='r'){start(run.racing,run.pad,run.standing);return}
+ if(k==='r'){restart();return}
  if(panel.open)return
  if(k==='q')chooseRoad(-run.choice)
- if(k==='y'&&run.racing)$('ghost').click()
+ if(k==='y'&&(run.racing||run.hill))$('ghost').click()
  if(shortcuts[k])$(shortcuts[k]).click()
  if(k==='h')$('hud').hidden=!$('hud').hidden
  if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
@@ -172,6 +190,7 @@ function render(dt){
  })
  replay(run,showGhost&&!garage)
  U.residual.value=run.residual
+ summit.visible=!!run.hill
  banner.visible=run.racing&&finish-d.s<340
  lamps(U.night.value,U.cloud.value,U.brake.value)
  view(d,cars[0],garage,orbit,angle,dt);vapor(run,garage);trails(run,garage)
@@ -181,17 +200,50 @@ function render(dt){
 function advance(dt){
  elapsed+=dt;U.tick.value=elapsed
  for(let remain=dt;remain>0&&!run.done;remain-=1/100){
-  step(run,keys,min(remain,.01),U.wet.value,U.snow.value)
+  step(run,keys,min(remain,.01),U.wet.value,U.snow.value,waitNeutral?null:controller)
   capture(run)
  }
  const fade=(u,t,k)=>u.value=lerp(u.value,Number(t),1-exp(-dt*k))
  fade(U.night,night,2.5);fade(U.wet,weather===1,2.1);fade(U.snow,weather===2,1.75)
  U.cloud.value=U.wet.value*.94+U.snow.value*.32
- if(run.done)display('Sprint complete')
+ if(run.done)display(run.hill?'Summit reached':'Sprint complete')
+}
+// Read continuous controls once per frame and feed each physics substep.
+// Menu actions fire only on the rising edge of a button.
+function readController(){
+ const wasConnected=!!controller
+ if(document.hidden)return
+ controller=poll()
+ if(!controller){
+  if(drivingPad&&!panel.open&&!garage&&!run.auto)display('Controller disconnected')
+  drivingPad=false;waitNeutral=false
+  return
+ }
+ if(!wasConnected)toast('Gamepad connected')
+ if(!controller.active)waitNeutral=false
+ const pressed=controller.pressed
+ if(garage)return
+ if(panel.open){
+  if(pressed.includes('pause'))run.done?restart():panel.close()
+  return
+ }
+ if(pressed.includes('pause')){display('Paused');return}
+ if(pressed.includes('grid'))$('standing').click()
+ if(pressed.includes('climb'))$('hill').click()
+ if(pressed.includes('recover')){$('resetCar').click();toast('Back on road')}
+ if(pressed.includes('auto'))auto(!run.auto)
+ for(const id of ['camera','weather','light','lake','forest']){
+  if(pressed.includes(id))$(id==='camera'?'angle':id==='forest'?'climb':id).click()
+ }
+ if(controller.active&&!waitNeutral){
+  drivingPad=true
+  if(run.auto)auto(false)
+ }
 }
 let last=0
 function frame(now){
  const dt=last?clamp((now-last)*.001,0,.099):0;last=now
+ readController()
  if(!garage&&!panel.open&&!document.hidden){quality(dt);advance(dt);dirty=true}
  const p=run.drivers[0]
  audio?.update(run,motor(p).rpm,U.wet.value,U.snow.value,U.night.value,on&&!garage&&!panel.open)

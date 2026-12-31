@@ -1,6 +1,6 @@
 import {clamp,PI,abs,cos,sin,min,max} from './core.js'
-import {bend,inFork,shared,lake,forest,pathAt} from './math.js'
-import {length,distance} from './drive.js'
+import {grade,bend,inFork,shared,lake,forest,pathAt} from './math.js'
+import {length,distance,hillStart,hillLength,hillDistance} from './drive.js'
 export const $=id=>document.getElementById(id)
 const icons={
  garage:'<path d="M3 16v-5l2-2 2-4h10l2 4 2 2v5H3ZM5 16v3h2v-3m10 0v3h2v-3M5 9h14M6 13h2m8 0h2"/>',
@@ -36,8 +36,8 @@ export function hud(run,{gear,rpm}){
  const r=run.record,best=r?.best
  $('best').textContent=r?.valid&&best?'PB  '+time(best.time):r&&!r.valid&&!run.auto?'Practice run':''
  $('ghost').hidden=!r?.valid||!best
- $('grid').textContent=run.standing?'Rolling start':'Grid start · Z'
- const split=!run.racing&&s%1440>520&&s%1440<768
+ $('grid').textContent=run.hill?'Retry · R':run.standing?'Rolling start':'Grid start · Z'
+ const split=!run.racing&&!run.hill&&s%1440>520&&s%1440<768
  $('junction').hidden=!split
  for(const [key,path] of [['lake',lake],['climb',forest]]){
   $(key).setAttribute('aria-pressed',(run.auto?run.choice:p.x<0?lake:forest)===path)
@@ -48,10 +48,20 @@ export function hud(run,{gear,rpm}){
  $('cue').hidden=!braking
  if(braking)$('cue').textContent=(run.bendDir>0?'↗':'↖')+'  BRAKE   '+Math.round(run.brakeCue*3.6)+' KM/H'
  $('slip').textContent=p.drifting?'DRIFT   '+Math.round(p.drift)+' M':p.hand?'HANDBRAKE':p.reverse?'REVERSE':''
- $('rank').textContent=run.rank;$('progress').textContent=Math.min(100,Math.floor(distance(s)/length*100))
+ const total=run.hill?hillLength:length,travel=run.hill?hillDistance(s):distance(s)
+ $('rank').textContent=run.hill?'+'+Math.round(max(0,grade(s,forest)-grade(hillStart,forest))):run.rank
+ $('progress').textContent=min(100,Math.floor(travel/total*100))
  $('clock').textContent=time(run.time)
+ const splitTime=$('splitTime')
+ splitTime.hidden=!run.split||run.time-run.split>2.8
+ if(!splitTime.hidden){
+  const comparison=r.valid&&Number.isFinite(best?.split)
+  const delta=run.split-best?.split
+  splitTime.textContent='½  '+(comparison?(delta>0?'+':'')+delta.toFixed(3)+' s':time(run.split))
+  splitTime.style.color=comparison?(delta>0?'#ffc9aa':'#83ffbf'):'white'
+ }
  $('speed').textContent=Math.round(p.velocity*3.6);$('gear').textContent=gear
- $('distance').textContent=run.racing?(max(0,length-distance(s))/1000).toFixed(2)+' km left':(inFork(s)?p.path===lake?'Lago · ':'Bosco · ':'')+(p.rolling/1000).toFixed(2)+' km'
+ $('distance').textContent=run.hill?Math.ceil(total-travel)+' m left':run.racing?(max(0,length-distance(s))/1000).toFixed(2)+' km left':(inFork(s)?p.path===lake?'Lago · ':'Bosco · ':'')+(p.rolling/1000).toFixed(2)+' km'
  revs.forEach((el,i)=>el.classList.toggle('on',i<rpm/390))
  const c=ctx;c.clearRect(0,0,480,400);c.save()
  c.translate(240,294);c.rotate(-p.heading);c.translate(-p.x*2.1,0)
@@ -63,7 +73,7 @@ export function hud(run,{gear,rpm}){
   c.strokeStyle='#121720a8';c.lineJoin='round';c.lineWidth=26;c.stroke()
   c.strokeStyle=color;c.lineWidth=12;c.stroke()
  }
- if(!run.racing)line(-choice,'#adc6cb')
+ if(!run.racing&&!run.hill)line(-choice,'#adc6cb')
  line(choice,'white')
  for(const d of run.drivers.slice(1)){
   c.fillStyle='#202b36';c.strokeStyle='white';c.lineWidth=3;c.beginPath()

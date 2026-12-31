@@ -47,9 +47,9 @@ export function ghost(fleet,options){
   }
   car.visible=true
   tint.uniforms.fade.value=clamp((separation-1)/4)
-  car.position.copy(point(g.s,g.x,.005))
-  const rel=g.heading-angle(g.s)
-  const incline=Math.atan2(grade(g.s+.5)-grade(g.s-.5),Math.hypot(1,slope(g.s)))
+  car.position.copy(point(g.s,g.x,.005,d.path))
+  const rel=g.heading-angle(g.s,d.path)
+  const incline=Math.atan2(grade(g.s+.5,d.path)-grade(g.s-.5,d.path),Math.hypot(1,slope(g.s,d.path)))
   car.rotation.set(incline*cos(rel),-g.heading,-incline*sin(rel),'YXZ')
   const shell=car.children[0]
   shell.rotation.set(g.pitch,0,g.roll);shell.position.y=0

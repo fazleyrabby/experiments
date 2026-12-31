@@ -11,6 +11,19 @@ while(arc.at(-1)<length){
 export const finish=arc.length-1-(arc.at(-1)-length)/(arc.at(-1)-arc.at(-2))
 export const distance=s=>s<=0?0:s>=finish?length:lerp(arc[Math.floor(s)],arc[Math.floor(s)+1],s%1)
 
+// Survey the uphill half of the forest road from the hollow to the crest.
+export const hillStart=786,hillFinish=1001
+const hillArc=[0]
+for(let s=hillStart;s<hillFinish;s++){
+ const rise=grade(s+1,forest)-grade(s,forest)
+ hillArc.push(hillArc.at(-1)+Math.hypot(1,slope(s+.5,forest),rise))
+}
+export const hillLength=hillArc.at(-1)
+export function hillDistance(s){
+ const t=clamp(s-hillStart,0,hillArc.length-1),i=Math.floor(t)
+ return lerp(hillArc[i],hillArc[min(i+1,hillArc.length-1)],t-i)
+}
+
 // SI units. The grip values include each car's tire compound.
 // Front is the static share of the load on the front axle.
 export const specs=[
@@ -24,7 +37,7 @@ export const specs=[
 const damp=(a,b,k,dt)=>lerp(a,b,1-exp(-k*dt))
 function driver(id,s,x,v){
  return {id,s,x,model:id%3,velocity:v,along:v,slide:0,heading:angle(s),spin:0,steer:0,forward:v,side:0,
-  corners:suspension(),commit:-1,nextPreview:0,water:0,puddle:0,pack:0,rolling:0,wheel:0,rearWheel:0,stamp:0,braking:false,hand:false,reverse:false,hold:0,slip:0,skid:0,
+  steerInput:0,corners:suspension(),commit:-1,nextPreview:0,water:0,puddle:0,pack:0,rolling:0,wheel:0,rearWheel:0,stamp:0,braking:false,hand:false,reverse:false,hold:0,slip:0,skid:0,
   ax:0,ay:0,pitch:0,roll:0,heave:0,impact:0,throttle:0,drift:0,drifting:false}
 }
 export function createRun(racing,model=0,pad=false,standing=false){
@@ -38,6 +51,12 @@ export function createRun(racing,model=0,pad=false,standing=false){
  drivers[0].model=model
  return {racing,pad,drivers,time:0,auto:!pad&&!standing,done:false,rank:6,standing,
   countdown:standing?3:0,assist:0,residual:0,choice:lake,brakeCue:0,bendDir:0}
+}
+export function createHill(model=0){
+ const run=createRun(false,model)
+ const d=driver(0,hillStart,0,0)
+ Object.assign(d,{model,path:forest,heading:angle(hillStart,forest)})
+ return {...run,hill:true,auto:false,standing:true,choice:forest,drivers:[d],countdown:3}
 }
 export function recover(run){
  const p=run.drivers[0]
@@ -144,17 +163,26 @@ function pilot(run,d,c,mu){
  const demand=(target-d.along)*1.36
  return {steer,gas:clamp(demand/7),brake:clamp(-demand/9),hand:false,aim,assist:1}
 }
-function pedals(d,c,input,dt){
- const left=+input.has('a'),right=+input.has('d')
- const up=input.has('w'),down=input.has('s'),hand=input.has(' ')
- // A gear change requires slowing to a stop and holding the opposite pedal.
+function pedals(d,c,input,dt,pad){
+ const digital=+input.has('d')-input.has('a')
+ const up=input.has('w')?1:pad?.gas||0
+ const down=input.has('s')?1:pad?.brake||0
+ const hand=input.has(' ')||!!pad?.hand
+ // Only a deliberate hold through a stop selects the opposite gear.
  const shift=d.reverse?up:down
- d.hold=shift&&!hand&&d.velocity<.62?d.hold+dt:0
+ d.hold=shift>.22&&!hand&&d.velocity<.62?d.hold+dt:0
  if(d.hold>(d.reverse?.1:.26)){d.reverse=!d.reverse;d.hold=0}
  const brake=d.reverse?up:down
- const gas=!brake&&(d.reverse?down:up)
- const lock=c.lock/(1+(d.velocity/(hand?20:10.8))**1.97)
- return {steer:(right-left)*lock,gas:+gas,brake:+brake,hand}
+ const gas=(d.reverse?down:up)*(1-brake)
+ // Ramp digital input for small corrections. Releasing or countersteering
+ // returns to centre quickly. Analog input already has a continuous range.
+ const speed=clamp(d.velocity/42)
+ const opposite=d.steerInput*digital<0
+ const rate=hand||!digital||opposite?14:lerp(9,5.6,speed)
+ d.steerInput+=clamp(digital-d.steerInput,-rate*dt,rate*dt)
+ const amount=digital?d.steerInput:pad?.steer||d.steerInput
+ const lock=c.lock/(1+(d.velocity/(hand?20:11.4))**1.97)
+ return {steer:amount*lock,gas,brake,hand}
 }
 
 function integrate(d,c,ctl,dt,mu,wet,snow){
@@ -248,7 +276,8 @@ function constrain(d){
  const hit=max(0,d.slide*side)
  if(hit<=0)return
  d.slide=-side*hit*.24
- d.along*=1-min(.29,hit*.024)
+ // Scrubbing along the guardrail bleeds speed in proportion to side load.
+ d.along*=1-min(.42,hit*.045)
  d.spin-=side*clamp(hit*.083,0,.89)*cos(rel)
  d.impact=clamp(hit*.135)
 }
@@ -273,7 +302,7 @@ function collide(a,b){
   d.along+=impulse*k*ns;d.slide+=impulse*k*nx;d.impact=max(d.impact,clamp(impulse*.1))
  }
 }
-export function step(run,input,dt,wet,snow){
+export function step(run,input,dt,wet,snow,pad=null){
  const {drivers,racing}=run,player=drivers[0]
  run.residual=max(wet,run.residual*exp(-dt/21))
  if(run.countdown>0){
@@ -284,6 +313,7 @@ export function step(run,input,dt,wet,snow){
   const pace=1-.18*wet-.48*snow
   for(const d of drivers){d.forward*=pace;d.along*=pace;d.velocity*=pace}
  }
+ const previousS=player.s
  run.time+=dt
  for(const d of drivers){
   const c=specs[d.model],mu=contacts(d,c,dt,wet,snow,run.residual)
@@ -291,7 +321,7 @@ export function step(run,input,dt,wet,snow){
   let ctl
   if(d.id||run.auto)ctl=pilot(run,d,c,mu)
   else{
-   ctl=pedals(d,c,input,dt)
+   ctl=pedals(d,c,input,dt,pad)
    if(ctl.hand)run.assist=0
    if(run.assist>0){
     const guide=pilot(run,d,c,mu)
@@ -305,6 +335,9 @@ export function step(run,input,dt,wet,snow){
    }
   }
   integrate(d,c,ctl,dt,mu,d.water,snow)
+  if(run.hill&&d.s<hillStart-10){
+   d.s=hillStart-10;d.along=max(0,d.along)
+  }
   fork(run,d)
   constrain(d)
  }
@@ -322,7 +355,17 @@ export function step(run,input,dt,wet,snow){
   d.drifting=d.velocity>1.5&&abs(d.slip)>.19&&d.skid>.15
   d.drift=d.drifting?d.drift+d.velocity*dt:0
  }
- if(racing){
+ if(run.hill){
+  const here=hillDistance(player.s)
+  if(!run.split&&here>=hillLength*.5){
+   const before=hillDistance(previousS)
+   run.split=run.time-dt*(here-hillLength*.5)/(here-before)
+  }
+  if(player.s>=hillFinish){
+   run.time-=dt*(player.s-hillFinish)/(player.s-previousS)
+   player.stamp=run.time;run.done=true
+  }
+ }else if(racing){
   for(const d of drivers)if(d.s>=finish&&!d.stamp)d.stamp=run.time
   run.rank=1+drivers.filter(d=>d!==player&&(d.stamp||d.s>player.s)).length
   run.done=!!player.stamp
