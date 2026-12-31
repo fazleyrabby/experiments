@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {createRun,step,motor,finish,distance,specs,autopilot,recover} from './src/drive.js'
-import {angle,shoulder,bridgeAt} from './src/math.js'
+import {angle,shoulder,bridgeAt,grade,shared,lake,forest,roadFrame} from './src/math.js'
 import {terrain} from './src/road.js'
+import {surfaceAt,friction,contacts} from './src/contact.js'
+import {beginRecord,capture,invalidate,playback} from './src/records.js'
+import {forkTerrain} from './src/fork.js'
 
 const dt=.01
 function simulate(run,keys,seconds,w=0,check=()=>{}){
@@ -22,7 +25,7 @@ for(const [model,car] of specs.entries()){
  for(const [w,weather] of ['clear','rain','snow'].entries()){
   const race=createRun(true,model)
   assert.equal(race.drivers.length,6)
-  simulate(race,'',240,w,()=>{
+  simulate(race,'',320,w,()=>{
    assert.ok(race.rank>=1&&race.rank<=6)
    for(const d of race.drivers){
     assert.ok(Math.abs(d.x)<=4.5+shoulder(d.s))
@@ -105,3 +108,99 @@ for(let start=-288;start<finish+96;start+=96){
 }
 assert.equal(bridges,3)
 console.log('All nine races, tire and drivetrain tests, reverse, spins, geometry and material seams and bridge clearances passed.')
+
+
+// First bend assistance, preview and manual override.
+for(let model=0;model<3;model++)for(let weather=0;weather<3;weather++){
+ const r=createRun(true,model)
+ autopilot(r,false)
+ assert.equal(r.assist,1)
+ let warning=false
+ simulate(r,'w',1.4,weather,d=>{
+  assert.equal(d.impact,0)
+  if(r.brakeCue>0&&r.bendDir)warning=true
+  for(const w of d.corners)assert.ok(Number.isFinite(w.travel)&&Math.abs(w.travel)<.1)
+ })
+ assert.ok(warning)
+ assert.equal(r.assist,0)
+}
+const grid=createRun(true,0,false,true)
+assert.ok(!grid.auto)
+simulate(grid,'w',2.99)
+assert.equal(grid.time,0)
+assert.ok(grid.drivers.every(d=>d.velocity===0))
+simulate(grid,'w',1.9)
+assert.ok(grid.drivers.every(d=>d.velocity>0))
+assert.ok(grid.drivers.slice(1).some(d=>d.pass))
+
+const c=specs[0]
+assert.ok(friction(c,surfaceAt(264,3,0,0))<friction(c,surfaceAt(264,-3,0,0)))
+assert.ok(friction(c,surfaceAt(940,0,0,0,.8,forest))<friction(c,surfaceAt(940,0,0,0,.8,lake)))
+assert.ok(friction(c,surfaceAt(0,1.3,0,1))>friction(c,surfaceAt(0,0,0,1)))
+for(let model=0;model<3;model++){
+ const d=createRun(false,model,true).drivers[0]
+ d.ax=-7;d.ay=6
+ for(let i=0;i<100;i++)contacts(d,specs[model],dt,0,0,0)
+ assert.ok(d.pitch<0&&d.roll>0&&d.corners[0].load>d.corners[3].load)
+ d.ax=d.ay=0
+ for(let i=0;i<160;i++)contacts(d,specs[model],dt,0,0,0)
+ assert.ok(d.corners.every(w=>Math.abs(w.travel)<.001))
+}
+
+// Check both paths at the split and merge, including backing across
+// the transitions, and verify the pavement meets the wide approach.
+assert.ok(grade(1008,forest)-grade(1008,lake)>20)
+for(const path of [lake,forest]){
+ for(const s of [768,1248]){
+  for(const x of [-5.6,0,5.6]){
+   const a=roadFrame(s,path*5.6+x,shared),b=roadFrame(s,x,path)
+   assert.ok(Math.hypot(...a.map((v,i)=>v-b[i]))<.001)
+  }
+  for(const dir of [-1,1]){
+   const run=createRun(false),d=run.drivers[0],enter=(dir>0)===(s===768)
+   run.auto=false
+   Object.assign(d,{s:s-dir*.04,path:enter?shared:path,x:enter?path*5.6:0,heading:0,velocity:10,along:10*dir,reverse:dir<0})
+   const before=roadFrame(d.s,d.x,d.path)
+   simulate(run,'',.01)
+   assert.equal(d.path,enter?path:shared)
+   assert.ok(Math.hypot(...roadFrame(d.s,d.x,d.path).map((v,i)=>v-before[i]))<.12)
+  }
+ }
+ const run=createRun(false);run.choice=path
+ let branched=false
+ simulate(run,'',65,0,d=>{if(d.s>800&&d.s<1200){branched=true;assert.equal(d.path,path)}})
+ assert.ok(branched&&run.drivers[0].s>1248)
+}
+for(let s=672;s<1344;s+=96){
+ const group=new Group(),roads=[]
+ forkTerrain(group,s,96,roads)
+ assert.equal(roads.length,s===672||s===1248?1:2)
+ for(const mesh of group.children){
+  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+  mesh.geometry.dispose()
+ }
+}
+
+// Personal bests are scoped to the setup, and only manual runs qualify.
+const db=new Map(),storage={getItem:key=>db.get(key),setItem:(key,data)=>db.set(key,data)}
+const trial=createRun(true,1,false,true)
+beginRecord(trial,2,storage)
+for(let i=0;i<500;i++){step(trial,new Set('w'),.01,0,1);capture(trial)}
+trial.done=true;capture(trial)
+assert.equal(db.size,1)
+const again=createRun(true,1,false,true)
+beginRecord(again,2,storage)
+assert.equal(again.record.best.time,trial.time)
+assert.ok(playback(again.record.best,1.4).s>0)
+assert.equal(playback(again.record.best,trial.time+.001),null)
+for(const [model,w,standing] of [[0,2,true],[1,0,true],[1,2,false]]){
+ const r=createRun(true,model,false,standing)
+ beginRecord(r,w,storage)
+ assert.equal(r.record.best,undefined)
+ invalidate(r);r.done=true;capture(r)
+}
+const auto=createRun(true)
+beginRecord(auto,0,storage);simulate(auto,'',4);capture(auto)
+assert.ok(!auto.record.valid)
+assert.equal(db.size,1)
+console.log('Handover, standing grid, surface grip, suspension, both forks and ghost recordings passed.')

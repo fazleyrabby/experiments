@@ -1,4 +1,4 @@
-import {U,clamp,min,abs,lerp,exp} from './core.js'
+import {U,clamp,min,abs,lerp,exp,lake,forest,shared} from './core.js'
 import {pipeline} from './render.js'
 import {makeCar,lamps} from './car.js'
 import {pose,followCamera} from './motion.js'
@@ -8,6 +8,8 @@ import {$,hud,icon,toast,time} from './hud.js'
 import {tireTrails} from './tracks.js'
 import {spray,gate} from './spray.js'
 
+import {beginRecord,capture,invalidate} from './records.js'
+import {ghost} from './ghost.js'
 const canvas=$('view')
 const {camera,fleet,draw,scene,quality}=pipeline(canvas)
 const view=followCamera(camera)
@@ -15,10 +17,16 @@ const cars=[0xf4140b,0xffa20b,0x287dbc,0xededed,0x45625b,0x852830].map((color,i)
  const car=makeCar(i,color);fleet.add(car.root);return car
 })
 const options=[cars[0],makeCar(0,0x125bb7,1),makeCar(0,0xff7b10,2)]
-let garage=false,orbit=0,lastX=null
+const replay=ghost(fleet,options)
+let showGhost=true,garage=false,orbit=0,lastX=null
 const buttons=[...$('models').children]
 function choose(i){
+ const changed=run.drivers[0].model!==i
  run.drivers[0].model=i
+ if(changed){
+  if(run.time===0)beginRecord(run,weather)
+  else invalidate(run)
+ }
  $('spec').textContent=[
   'RWD   /   V12   ·   High downforce, strongest dry braking',
   'RWD   /   V8   ·   Wide steering angle, easy to drift',
@@ -48,12 +56,15 @@ canvas.onpointermove=e=>{if(garage&&lastX!==null){orbit+=(e.clientX-lastX)*.009;
 canvas.onlostpointercapture=()=>lastX=null
 const trails=tireTrails(scene),vapor=spray(scene),banner=gate(scene,finish)
 let run=createRun(true),night=false,weather=0,angle=0,on=false,audio,elapsed=0,dirty=true
+beginRecord(run,weather)
 const keys=new Set(),panel=$('panel')
 const views=['Chase','Hood','Tracking','High chase'],climates=['Clear','Rain','Snow']
 function switches(){
  $('race').setAttribute('aria-pressed',run.racing);$('explore').setAttribute('aria-pressed',!run.racing)
  $('standings').hidden=!run.racing
+ $('ghost').setAttribute('aria-pressed',showGhost)
  $('pad').hidden=run.racing
+ $('lake').disabled=$('climb').disabled=!run.auto
  $('pilot').setAttribute('aria-pressed',run.auto);$('pilot').textContent=run.auto?'Auto drive':'Manual'
  $('pilot').title='Toggle auto drive (X)'
  icon('garage','garage','Garage (G)')
@@ -64,8 +75,11 @@ function switches(){
  icon('pause','pause','Pause (P)');icon('help','help','Controls (?)')
  dirty=true
 }
-function start(race,pad=false){
- panel.close();keys.clear();run=createRun(race,options.indexOf(cars[0]),pad);switches()
+function start(race,pad=false,standing=false){
+ panel.close();keys.clear();run=createRun(race,options.indexOf(cars[0]),pad,standing)
+ U.wet.value=run.residual=+(weather===1);U.snow.value=+(weather===2)
+ U.cloud.value=U.wet.value*.94+U.snow.value*.32
+ beginRecord(run,weather);switches()
  if(pad)toast('Drift pad  ·  Throttle + steer + handbrake')
 }
 function display(title){
@@ -73,25 +87,41 @@ function display(title){
  keys.clear()
  $('title').textContent=title
  $('keys').hidden=$('extras').hidden=run.done;$('hide').hidden=run.done
- $('result').textContent=run.done?'Position '+run.rank+' of 6  •  '+time(run.time):''
+ const r=run.record
+ const status=r?.saved?'New personal best'+(r.sessionOnly?' (this session)':''):r?.valid&&r.manual&&r.best?'PB '+time(r.best.time):'Unranked run'
+ $('result').textContent=run.done?'Position '+run.rank+' of 6  •  '+time(run.time)+'  •  '+status:''
+ $('starts').hidden=!run.racing
  $('resume').textContent=run.done?'Explore':'Resume'
  panel.showModal()
 }
+$('grid').onclick=()=>start(true,false,!run.standing)
+$('standing').onclick=()=>start(true,false,true)
+$('rolling').onclick=()=>start(true)
+$('ghost').onclick=()=>{showGhost=!showGhost;switches();toast(showGhost?'Ghost on':'Ghost off')}
+function chooseRoad(path){
+ if(run.racing||run.drivers[0].path!==shared||!run.auto)return
+ run.choice=path;toast(path===forest?'Bosco · Forest climb':'Lago · Lakeside')
+}
+$('lake').onclick=()=>chooseRoad(lake)
+$('climb').onclick=()=>chooseRoad(forest)
 $('pad').onclick=$('practice').onclick=()=>start(false,true)
-$('resetCar').onclick=()=>{recover(run);panel.close();dirty=true}
+$('resetCar').onclick=()=>{invalidate(run);recover(run);panel.close();dirty=true}
 $('resume').onclick=()=>run.done?start(false):panel.close()
-$('restart').onclick=()=>start(run.racing)
+$('restart').onclick=()=>start(run.racing,run.pad,run.standing)
 $('hide').onclick=()=>{panel.close();$('hud').hidden=true}
 panel.oncancel=e=>{if(run.done)e.preventDefault()}
 $('race').onclick=()=>{if(!run.racing)start(true)}
 $('explore').onclick=()=>{if(run.racing)start(false)}
 $('light').onclick=()=>{night=!night;switches();toast(night?'Night':'Day')}
-$('weather').onclick=()=>{weather=(weather+1)%3;switches();toast(climates[weather])}
+$('weather').onclick=()=>{weather=(weather+1)%3
+ if(run.time===0)beginRecord(run,weather)
+ else invalidate(run)
+ switches();toast(climates[weather])}
 $('angle').onclick=()=>{angle=(angle+1)%4;switches();toast(views[angle])}
 $('pause').onclick=()=>display('Paused')
 $('help').onclick=()=>display('Controls')
 $('audio').onclick=()=>{audio??=sound();on=!on;if(on)audio.ctx.resume();switches();toast(on?'Sound on':'Muted')}
-function auto(value){autopilot(run,value);switches();toast(value?'Auto drive':'Manual drive')}
+function auto(value){autopilot(run,value);if(value)invalidate(run);switches();toast(value?'Auto drive':'Manual drive')}
 $('pilot').onclick=()=>auto(!run.auto)
 canvas.onclick=()=>{if(!garage)$('hud').hidden=false}
 function key(k){
@@ -112,10 +142,13 @@ addEventListener('keydown',e=>{
  if(['w','a','s','d',' '].includes(k)){e.preventDefault();key(k);return}
  if(e.repeat)return
  if(k==='p'||k==='?'||k==='escape'&&!panel.open){e.preventDefault();display(k==='?'?'Controls':'Paused');return}
+ if(k==='z'){start(true,false,true);return}
  if(k==='j'){start(false,true);return}
- if(k==='b'&&!run.done){recover(run);dirty=true;toast('Back on road');return}
- if(k==='r'){start(run.racing);return}
+ if(k==='b'&&!run.done){invalidate(run);recover(run);dirty=true;toast('Back on road');return}
+ if(k==='r'){start(run.racing,run.pad,run.standing);return}
  if(panel.open)return
+ if(k==='q')chooseRoad(-run.choice)
+ if(k==='y'&&run.racing)$('ghost').click()
  if(shortcuts[k])$(shortcuts[k]).click()
  if(k==='h')$('hud').hidden=!$('hud').hidden
  if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
@@ -137,15 +170,20 @@ function render(dt){
   if(car.root.visible)pose(driver,car,garage)
   else U.cars.value[i].set(1e6,1e6,0)
  })
+ replay(run,showGhost&&!garage)
+ U.residual.value=run.residual
  banner.visible=run.racing&&finish-d.s<340
  lamps(U.night.value,U.cloud.value,U.brake.value)
  view(d,cars[0],garage,orbit,angle,dt);vapor(run,garage);trails(run,garage)
- draw(d.s,garage?0:d.velocity,angle);hud(run,motor(d))
+ draw(d.s,garage?0:d.velocity,angle,d.path);hud(run,motor(d))
  canvas.dataset.ready='true'
 }
 function advance(dt){
  elapsed+=dt;U.tick.value=elapsed
- for(let remain=dt;remain>0&&!run.done;remain-=1/100)step(run,keys,min(remain,.01),U.wet.value,U.snow.value)
+ for(let remain=dt;remain>0&&!run.done;remain-=1/100){
+  step(run,keys,min(remain,.01),U.wet.value,U.snow.value)
+  capture(run)
+ }
  const fade=(u,t,k)=>u.value=lerp(u.value,Number(t),1-exp(-dt*k))
  fade(U.night,night,2.5);fade(U.wet,weather===1,2.1);fade(U.snow,weather===2,1.75)
  U.cloud.value=U.wet.value*.94+U.snow.value*.32

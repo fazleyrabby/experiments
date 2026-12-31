@@ -50,7 +50,7 @@ export function sound(ctx=new AudioContext()){
   const v=run.drivers[0].velocity/65
   function set(param,x,dt=.08){param.setTargetAtTime(x,t,dt)}
   set(bus.gain,on?.78:0)
-  const d=run.drivers[0],slip=d.skid*(1-snow*.97-wet*.59)
+  const d=run.drivers[0],slip=d.skid*(1-snow*.97-d.water*.59)
   const water=Math.exp(-Math.abs(d.s%1440-264)/15)
   set(falls,.28*water);set(base,.39*water)
   set(induction,.086*d.throttle+.038*v)
@@ -80,7 +80,7 @@ export function sound(ctx=new AudioContext()){
   }
   set(motor.frequency,330+rpm*.088)
   set(air,157+v*162+43*Math.sin(t*.84));set(wind,.139+.28*v+.165*snow+.049*Math.sin(t*1.7))
-  set(road,v*(.092+.16*wet));set(rain,.284*wet);set(leaf,.04+.018*Math.sin(t*.67))
+  set(road,v*(.092+.16*d.water+.17*d.puddle+.05*snow*(1-d.pack)));set(rain,.284*wet);set(leaf,.04+.018*Math.sin(t*.67))
   if(t>nextCall&&on&&wet+snow<.35){
    call(t+.03,night>.5);nextCall=t+2.3+Math.random()*(run.racing?8:4)
   }

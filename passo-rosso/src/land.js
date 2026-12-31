@@ -1,3 +1,4 @@
+import {forkTerrain,decorateFork} from './fork.js'
 import {cascade} from './cascade.js'
 import {forest} from './forest.js'
 import {T,PI,sin,cos,abs,max,min,floor,clamp,rng,V,C,canvasMap,lambert,basic,mesh,customize,U,glow,halo,boxGeo,surface} from './core.js'
@@ -94,10 +95,11 @@ const cone=lambert(0xff4a0a),stripeCone=lambert(0xe0e0d9)
 const coneGeo=new T.CylinderGeometry(.15,1,1,12),coneBand=new T.CylinderGeometry(.78,1,1,12)
 const plane=new T.PlaneGeometry(),treeGeo=plane.clone().translate(0,.5,0)
 const tmp=new T.Object3D()
-function makeSection(start,len){
+function makeSection(start,len,fork){
  const group=new T.Group(),roads=[],batches=new Map()
  const bridge=bridgeAt(start)
- terrain(group,start,len,roads,bridge)
+ if(fork)forkTerrain(group,start,len,roads)
+ else terrain(group,start,len,roads,bridge)
  function add(m,p,w,h,d,ry=0,geo=boxGeo,rz=0,rx=0){
   if(!batches.has(m))batches.set(m,[geo,[]])
   tmp.rotation.set(rx,ry,rz,'YXZ');tmp.position.copy(p);tmp.scale.set(w,h,d);tmp.updateMatrix()
@@ -110,6 +112,8 @@ function makeSection(start,len){
   tmp.quaternion.setFromUnitVectors(V(0,1,0),axis.normalize());tmp.updateMatrix()
   batches.get(mat)[1].push(tmp.matrix.clone())
  }
+ if(fork)decorateFork(start,len,add,{steel,iron,reflector,plants,treeGeo,stone,rockGeo,grasses,plane,wood})
+ else {
  if(!bridge)forest(start,len,add,branch)
  if(start%1440===192)cascade(group,start,add,stone,rockGeo)
  const r=rng(start+849)
@@ -247,6 +251,7 @@ function makeSection(start,len){
  }
  const rail=mesh(group,surface(6,len,(u,v,i)=>point(start+len*v,-5.8-shoulder(start+len*v)+[0,.066,.063,0,.063,.066,0][i],.343+.331*u).toArray()),steel)
  steel.side=T.DoubleSide;rail.castShadow=rail.receiveShadow=true
+ }
  for(const [mat,[g,list]] of batches){
   const m=new T.InstancedMesh(g,mat,list.length)
   list.forEach((x,i)=>m.setMatrixAt(i,x))
@@ -255,7 +260,7 @@ function makeSection(start,len){
  }
  // Tiny grass and hardware do not resolve in the paint reflections.
  for(const o of group.children)if(o.material===grasses||o.material===cable||o.material===reflector)o.layers.set(1)
- return {group,roads}
+ return {group,roads,fork}
 }
 const snowbank=customize(lambert(0xffffff,{side:T.DoubleSide}),'snowbank',`
  float powder=fb(wp.xz*3.+wp.y*2.);
@@ -266,15 +271,16 @@ const snowbank=customize(lambert(0xffffff,{side:T.DoubleSide}),'snowbank',`
 const pow2=x=>x*x
 export function world(scene){
  const parts=new Map()
- return (s,night)=>{
+ return (s,night,exploring)=>{
+  const forkAt=i=>exploring&&i%15>=7&&i%15<14
   light.opacity=night*.91;lamp.color.set(0xffc574).multiplyScalar(1+night*5)
   const now=floor(s/96)
-  for(const [i,{group}] of parts)if(i<now-5||i>now+5){
+  for(const [i,{group,fork}] of parts)if(i<now-5||i>now+5||fork!==forkAt(i)){
    group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&!o.isSprite)o.geometry.dispose()})
    scene.remove(group);parts.delete(i)
   }
   for(let i=now-5;i<=now+5;i++)if(!parts.has(i)){
-   const section=makeSection(i*96,96);parts.set(i,section);scene.add(section.group)
+   const section=makeSection(i*96,96,forkAt(i));parts.set(i,section);scene.add(section.group)
   }
   for(const {group} of parts.values())for(const o of group.children)if(o.userData.bank){
    o.visible=U.snow.value>.05;o.position.y=(U.snow.value-1)*1.56

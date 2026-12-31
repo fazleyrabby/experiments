@@ -3,6 +3,7 @@ import {point,slope} from './road.js'
 
 export function spray(scene){
  const count=560,positions=[],index=[],rand=rng(973)
+ U.splash={value:Array(6).fill(0)}
  U.speeds={value:Array(6).fill(0)}
  U.wake={value:Array.from({length:6},()=>new T.Vector3())}
  U.levels={value:Array(6).fill(0)}
@@ -16,7 +17,7 @@ export function spray(scene){
   uniforms:U,transparent:true,depthWrite:false,
   vertexShader:glsl+`
   attribute float driver;
-  uniform float levels[6],speeds[6],res;
+  uniform float levels[6],speeds[6],splash[6],res;
   uniform vec3 wake[6];
   varying float alpha,dust;
   void main(){
@@ -33,7 +34,7 @@ export function spray(scene){
    gl_Position=projectionMatrix*z;
    dust=step(.26,position.z);
    gl_PointSize=clamp(res*mix(.023,(.097+1.74*t)*position.z,dust)/max(1.,-z.z),1.,155.);
-   alpha=sat(v*.035)*sat((18.-back)*.13)*(1.-t)*(.46*wet+snow)*mix(.79,.062,dust)*smoothstep(.8,3.,-z.z);
+   alpha=sat(v*.035)*sat((18.-back)*.13)*(1.-t)*(.46*splash[i]+snow)*mix(.79,.062,dust)*smoothstep(.8,3.,-z.z);
   }`,
   fragmentShader:glsl+`
    varying float alpha,dust;
@@ -45,12 +46,13 @@ export function spray(scene){
  }))
  obj.frustumCulled=false;scene.add(obj)
  return (run,garage)=>{
-  obj.visible=!garage&&U.wet.value+U.snow.value>.01
+  obj.visible=!garage&&(U.snow.value>.01||run.drivers.some(d=>d.water>.01))
   geo.setDrawRange(0,count*run.drivers.length)
   for(const d of run.drivers){
    const dir=U.cars.value[d.id].z
    U.wake.value[d.id].set((d.forward*sin(dir)+d.side*cos(dir))/Math.max(1,d.velocity),(d.side*sin(dir)-d.forward*cos(dir))/Math.max(1,d.velocity),0)
-   U.speeds.value[d.id]=d.velocity;U.levels.value[d.id]=point(d.s).y
+   U.splash.value[d.id]=d.water+d.puddle*.67
+   U.speeds.value[d.id]=d.velocity;U.levels.value[d.id]=point(d.s,0,0,d.path).y
   }
  }
 }

@@ -38,7 +38,7 @@ for(let i=0;i<noise.length;i++)noise[i]=rand()*256
 const tex=new T.DataTexture(noise,512,512)
 tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.generateMipmaps=true;tex.minFilter=T.LinearMipMapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true
 export const U={
- grain:{value:tex},tick:{value:0},night:{value:0},wet:{value:0},snow:{value:0},cloud:{value:0},
+ residual:{value:0},grain:{value:tex},tick:{value:0},night:{value:0},wet:{value:0},snow:{value:0},cloud:{value:0},
  sunDir:{value:V(-.61,.79,-.51).normalize()},mist:{value:C(0xffffff)},probe:{value:null},
  carPos:{value:V()},carDir:{value:V()},cars:{value:Array.from({length:6},()=>new T.Vector3())},brake:{value:0}
 }

@@ -78,45 +78,87 @@ function label(text,bg,fg,size=74){
   c.fillText(text,w/2,64+size*.344,w-12)
  })})
 }
+const tire=customize(lambert(0x26272a,{side:T.DoubleSide}),'tread',`
+ float lateral=abs(st.y-.5);
+ float groove=abs(fract(st.y*9.)-.5);
+ float slot=smoothstep(.38,.49,groove);
+ float cuts=smoothstep(.74,.84,fract(st.x*62.+lateral*6.));
+ diffuseColor.rgb*=.62+.55*n(st*vec2(628.,60.));
+ diffuseColor.rgb*=1.-.74*max(slot,cuts)*(1.-smoothstep(.26,.46,lateral));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.47,.52),snow*.52*cuts);
+`)
+const rotor=customize(new T.MeshPhongMaterial({color:0x969da1,specular:0x828586,shininess:25}),'vented',`
+ float r=length(localP.yz),a=atan(localP.z,localP.y);
+ float row=floor(r*54.);
+ vec2 drill=vec2(fract(a*4.77465+row*.29)-.5,fract(r*54.)-.5);
+ float hole=1.-smoothstep(.16,.235,length(drill*vec2(1.56,1.)));
+ diffuseColor.rgb*=(.94+.12*sin(1724.*r))*(1.-.92*hole);
+`)
+const calipers=[gold,scarlet,scarlet]
+const rubberMarks=['VENTO    /    ZR 21','CORSA    /    SPORT','NEVE    /    ALPINE'].map(text=>{
+ const map=canvasMap(512,512,(c,w,h)=>{
+  c.translate(w/2,h/2);c.fillStyle='#918f87';c.textAlign='center';c.font='bold italic 15px Arial'
+  for(let j=0;j<2;j++){
+   c.save();c.rotate(j*PI-text.length*.027)
+   for(const l of text){c.fillText(l,0,-211);c.rotate(.054)}
+   c.restore()
+  }
+  c.strokeStyle='#57585b';c.lineWidth=2
+  for(const r of [201,230]){c.beginPath();c.arc(0,0,r,0,PI*2);c.stroke()}
+ })
+ return lambert(0xffffff,{map,alphaTest:.4,side:T.DoubleSide})
+})
 function wheel(group,side,z,simple,model=0){
  const axis=new T.Group();axis.position.set(.884*side,.354,z);group.add(axis)
  const spin=new T.Group();axis.add(spin)
  function drum(r,d,x,m,segments=48){
   const o=mesh(spin,new T.CylinderGeometry(r,r,d,segments),m,side*x,0,0);o.rotation.z=PI/2
  }
- drum(.354,.277,0,rubber);drum(.325,.30,0,rubber);drum(.283,.306,0,carbon);drum(.254,.311,0,dark)
- drum(.204,.32,0,rim);drum(.066,.37,0,chrome);drum(.048,.381,0,carbon)
- for(const [r,w,x,m] of [[.323,.031,.128,rubber],[.274,.01,.156,rim],[.256,.005,.16,chrome],[.227,.004,.16,rim]]){
-  const o=mesh(spin,new T.TorusGeometry(r,w,8,48),m,side*x);o.rotation.y=PI/2
+ // A rounded bead and shoulder, with a recessed barrel and an open face.
+ const profile=[[-.15,.25],[-.159,.297],[-.149,.33],[-.131,.348],[-.112,.354],[0,.354],[.112,.354],[.131,.348],[.149,.33],[.159,.297],[.15,.25]]
+ mesh(spin,surface(simple?36:72,10,(u,v,i,j)=>{
+  const [x,r]=profile[j];return [side*x,r*cos(u*2*PI),r*sin(u*2*PI)]
+ },side<0),tire)
+ drum(.253,.201,-.025,dark)
+ drum(.211,.033,.095,rotor);drum(.108,.044,.108,rim)
+ drum(.063,.072,.147,chrome);drum(.038,.043,.179,carbon)
+ for(const [r,w,x,m] of [[.267,.009,.15,carbon],[.254,.009,.156,model===1?bronze:model===2?ice:chrome],[.227,.004,.139,rim]]){
+  mesh(spin,new T.TorusGeometry(r,w,6,48),m,side*x).rotation.y=PI/2
  }
  const arms=[5,5,14][model]
+ function spoke(a,b,r0,r1,w0,w1,m,depth){
+  const start=V(side*.176,r0*cos(a),r0*sin(a))
+  const end=V(side*.159,r1*cos(b),r1*sin(b))
+  const mid=start.clone().lerp(end,.54);mid.x+=side*depth
+  mesh(spin,surface(8,5,(u,v)=>{
+   const p=start.clone().lerp(mid,v).lerp(mid.clone().lerp(end,v),v)
+   const h=cos(u*2*PI)*(w0+(w1-w0)*v)
+   return [p.x+side*.013*sin(u*2*PI),p.y-h*sin(a),p.z+h*cos(a)]
+  },side<0),m)
+ }
  for(let i=0;i<arms;i++){
-  let a=i*PI*2/arms
-  if(model===2){
-   box(spin,ice,.178*side,.15*cos(a),.15*sin(a),.034,.236,.035).rotation.x=a
-   continue
-  }
-  if(model===1){
-   box(spin,bronze,.176*side,.146*cos(a),.146*sin(a),.048,.236,.071).rotation.x=a+.073
-   box(spin,carbon,.202*side,.163*cos(a),.163*sin(a),.003,.096,.015).rotation.x=a+.073
-   continue
-  }
-  box(spin,chrome,.178*side,.15*cos(a),.15*sin(a),.032,.235,.027).rotation.x=a-.263
-  box(spin,rim,.173*side,.15*cos(a),.15*sin(a),.025,.222,.026).rotation.x=a+.22
-  if(!simple){
-   box(spin,chrome,.188*side,.15*cos(a),.15*sin(a),.004,.222,.005).rotation.x=a+.22
-   ball(spin,chrome,.193*side,.042*cos(a*2),.042*sin(a*2),.008,.008,.008)
+  const a=i*PI*2/arms
+  if(model===2)spoke(a,a+.044,.048,.256,.011,.02,ice,.022)
+  else if(model===1){
+   for(const dir of [-1,1])spoke(a+dir*.164,a+dir*.116,.043,.258,.019,.016,bronze,.026)
+  }else{
+   spoke(a,a+.218,.048,.251,.027,.015,rim,.034)
+   spoke(a,a-.152,.052,.253,.015,.011,chrome,.032)
   }
  }
- if(model===2)drum(.082,.381,0,ice)
- if(model===1||model===2)mesh(spin,new T.TorusGeometry(.253,.015,8,48),model===1?bronze:ice,.164*side).rotation.y=PI/2
  if(!simple){
+  const logo=mesh(spin,new T.PlaneGeometry(.708,.708),rubberMarks[model],.16*side)
+  logo.rotation.y=side*PI/2
   for(let i=0;i<5;i++){
    const a=i*2*PI/5
-   ball(spin,chrome,.202*side,.052*cos(a),.052*sin(a),.012,.012,.012)
+   const bolt=mesh(spin,new T.CylinderGeometry(.01,.01,.019,6),chrome,.19*side,.05*cos(a),.05*sin(a))
+   bolt.rotation.z=PI/2
   }
-  box(axis,lambert(0xdb3817),.163*side,0,.177,.018,.18,.064)
-  for(let i=0;i<4;i++)drum(.355,.009,i*.06-.09,dark)
+  drum(.023,.009,.204,model===2?scarlet:gold,12)
+  const back=z<0?1:-1
+  mesh(axis,new RoundedBoxGeometry(.046,.195,.077,2,.018),calipers[model],.117*side,0,.174*back)
+  for(const y of [-.051,0,.051])box(axis,carbon,.142*side,y,.177*back,.008,.009,.041)
+  weld(axis)
  }
  weld(spin);return spin
 }
@@ -144,6 +186,13 @@ function tagVehicle(o){
 export function makeCar(id,color,variant=id%3){
  const car=buildBody(id,color,variant)
  const reverse=new T.Group()
+ // Recessed liners let the tires move independently of the fenders.
+ for(const side of [-1,1])for(const z of [-1.34,1.34]){
+  mesh(car.shell,surface(1,32,(u,v)=>{
+   const a=v*PI
+   return [side*(.68+.299*u),.354+.421*sin(a),z+.422*cos(a)]
+  }),dark)
+ }
  car.shell.add(reverse)
  for(const side of [-1,1]){
   const x=[.665,.352,.511][variant],z=[2.223,2.417,2.164][variant]
@@ -174,15 +223,29 @@ function buildBody(id,color,variant){
  for(const side of [-1,1]){
   const pts=rows.map(({z,w,h,a,b,arch})=>{
    const lip=max(a-.094,arch+.035)
-   return [[0,h],[.30,h-.004],[.53,h+.012],[.688,h*.56+a*.44],[.78,a-.009],[.837,a],[.89,a-.006],[.954,a-.034],[.99,a-.071],[1,lip],[1.003,lip*.65+arch*.35],[b,arch+.018],[b-.004,arch],[b-.056,arch-.006]].map(([r,y])=>[side*w*r,y,z-max(0,z-1.63)*.253*r**4])
+   return [[0,h],[.30,h-.004],[.53,h+.012],[.688,h*.56+a*.44],[.78,a-.009],[.837,a],[.89,a-.006],[.954,a-.034],[.99,a-.071],[1,lip],[1.003,lip*.65+arch*.35],[b,arch+.018],[b-.004,arch],[b-.056,arch-.006]].map(([r,y])=>[side*w*r,y,z-max(0,z-1.81)*.362*r**4])
   })
   mesh(shell,surface(13,count,(u,v,i,j)=>pts[j][i],side>0),paint)
   for(const z of [-1.34,1.34]){
    const x=(z>0?1.039:1.018)*side
+   // Rolled arch lips run down into the sill at both ends.
+   mesh(shell,surface(6,40,(u,v)=>{
+    const t=PI*clamp((v-.05)/.9),r=.399+.042*u
+    const drop=max(0,abs(v-.5)-.45)*3.86
+    return [side*((z>0?1.063:1.029)-.033*cos(t)**2+.018*sin(u*PI)),.354+r*sin(t)-drop,z+r*cos(t)]
+   },side<0),paint)
    tube(shell,carbon,Array.from({length:21},(_,i)=>[x,.354+.39*sin(i*PI/20),z+.399*cos(i*PI/20)]),.012,32)
    wheels.push(wheel(root,side,z,!hero))
   }
   box(shell,carbon,.962*side,.138,0,.153,.065,1.96)
+  mesh(shell,surface(3,24,(u,v)=>{
+   const z=-.91+1.82*v
+   return [side*(1.004+.072*u+.033*v),.103+.022*u+.065*v**4,z]
+  }),carbon)
+  tube(shell,paint,[[.996*side,.201,.15],[1.043*side,.287,.49],[1.076*side,.438,.742],[1.054*side,.772,.913]],.021)
+  for(let j=0;j<4;j++){
+   tube(shell,carbon,[[side*1.067,.322+.064*j,.519+.034*j],[side*1.076,.356+.081*j,.74+.014*j]],.011)
+  }
   tube(shell,paint,[[side*1.01,.17,-.97],[side*1.018,.188,.28],[side*1.029,.33,.84]],.026)
   mesh(shell,surface(5,10,(u,v)=>[side*(1.001+.067*v+.01*sin(u*PI)),.235+u*(.18+.31*v)+.084*v,.34+.52*v+.11*u]),dark)
   tube(shell,carbon,[[.884*side,.8,-.79],[1.04*side,.847,-.72],[1.123*side,.871,-.72]],.021)
@@ -225,6 +288,18 @@ function buildBody(id,color,variant){
  rail(paint,-.96,.96,.809,.088,.007,-.026)
  rail(carbon,-.944,.944,.778,.057,.013,-.021)
  rail(tail,-.901,.901,.796,.013,.019,-.014)
+ // Recessed centre brake strip and a layered carbon diffuser.
+ rail(carbon,-.37,.37,.893,.054,.022)
+ rail(tail,-.324,.324,.911,.013,.027)
+ mesh(shell,surface(40,6,(u,v)=>{
+  const x=(u-.5)*1.96
+  return [x,.085+.071*v+.027*cos(x*8),1.918+.41*v-.212*x**4]
+ },true),carbon)
+ for(const s of [-1,1]){
+  tube(shell,chrome,[[s*.366,.21,2.331],[s*.54,.225,2.313],[s*.818,.262,2.222]],.008)
+  for(let j=0;j<5;j++)box(shell,carbon,s*(.41+j*.099),.222,2.17-j*.027,.022,.22,.301).rotation.x=-.28
+  for(let j=0;j<3;j++)tube(shell,carbon,[[s*.941,.249+j*.065,2.024],[s*1.042,.254+j*.065,1.955],[s*1.043,.261+j*.065,1.849]],.017)
+ }
  const badge=label('V E N T O','transparent','#dbe1e5',91)
  mesh(shell,new T.PlaneGeometry(.366,.066),badge,0,.714,2.273)
  for(const side of [-1,1]){
@@ -287,7 +362,13 @@ function buildBody(id,color,variant){
  },true),carbon)
  tube(shell,paint,Array.from({length:13},(_,i)=>{const x=i/6-1;return [.93*x,.912-.026*x*x,back(x,.91)-.018]}),.021)
  // Front intakes, splitter and swept lamps
- box(shell,paint,0,.326,-2.208,1.78,.285,.194)
+ mesh(shell,new RoundedBoxGeometry(1.81,.285,.196,3,.068),paint,0,.326,-2.208)
+ for(const side of [-1,1]){
+  tube(shell,paint,[[side*.469,.188,-2.33],[side*.594,.43,-2.31],[side*.802,.449,-2.266],[side*.942,.365,-2.204]],.032)
+  tube(shell,carbon,[[side*.388,.126,-2.374],[side*.703,.134,-2.348],[side*.963,.164,-2.269],[side*1.023,.209,-2.025]],.028)
+  for(let i=0;i<3;i++)tube(shell,carbon,[[side*.778,.735+i*.026,-1.66+i*.086],[side*.902,.727+i*.026,-1.636+i*.086]],.015)
+  tube(shell,chrome,[[0,.473,-2.302],[side*.043,.495,-2.29]],.007)
+ }
  box(shell,grille,0,.291,-2.313,1.094,.194,.022)
  box(shell,carbon,0,.143,-2.236,1.89,.051,.257)
  for(const s of [-1,1]){
@@ -338,6 +419,10 @@ function touringCar(id,color,rally){
  for(const side of [-1,1]){
   mesh(shell,surface(11,id?90:170,(u,v,i)=>panel(lerpZ(v),i,side),side>0),paint)
   for(const z of [-1.34,1.34]){
+   mesh(shell,surface(8,32,(u,v)=>{
+    const a=v*PI,zz=z+(.413+.073*u)*cos(a)
+    return [panel(zz,7,side)[0]+side*(.007+.041*sin(PI*u)),.351+(.416+.071*u)*sin(a),zz]
+   },side<0),rally?carbon:paint)
    const trim=[]
    for(let i=0;i<=28;i++)trim.push(panel(z+.412*cos(i*PI/28),10,side))
    tube(shell,rally?carbon:paint,trim,rally?.033:.019,36)
@@ -491,6 +576,78 @@ function touringCar(id,color,rally){
   tube(shell,carbon,[[-.951,.961,back-.101],[-.54,.999,back+.033],[0,1.006,back+.05],[.54,.999,back+.033],[.951,.961,back-.101]],.032)
  }
 
+ // Shape the rear corners around the light clusters and expose a distinct
+ // bumper, undertray and exhaust surround on each model.
+ for(const s of [-1,1]){
+  const path=(points,m,r)=>tube(shell,m,points.map(([x,y,z])=>[x*s,y,z]),r,22)
+  path([[.28,.337,back+.09],[.705,.344,back+.099],[.902,.364,back+.028],[.96,.388,back-.224]],rally?carbon:chrome,rally?.021:.012)
+  path([[.904,.536,back+.017],[.944,.467,back-.037],[.959,.429,back-.159]],carbon,.023)
+  rounded(carbon,s*.889,.444,back+.066,.045,.144,.019,.009)
+  rounded(tail,s*.889,.455,back+.08,.018,.091,.014,.005)
+  for(const x of [.213,.433,.771])disc(chrome,s*x,.368,back+.101,.009,.013)
+  if(rally){
+   // Chevron livery continues over the hatch. The rear wiper sweeps
+   // across a heated window between the wing stays.
+   for(const [i,m] of [ice,scarlet,carbon].entries()){
+    mesh(shell,surface(1,6,(u,v)=>{
+     const x=.36+.179*v+.088*i+.068*u
+     return [s*x,.38+.199*v,back+.072]
+    }),m)
+   }
+   rounded(carbon,s*.675,.74,-2.276,.518,.163,.051)
+   for(const x of [.535,.675,.815])rounded(white,s*x,.74,-2.302,.107,.088,.016,.008)
+   for(const x of [.16,.422]){
+    disc(chrome,s*x,.617,-2.379,.122,.015)
+    for(let k=-2;k<=2;k++)box(shell,carbon,s*x,.617+.036*k,-2.402,.203-.015*k*k,.009,.008)
+   }
+   for(const z of [back-.244,back+.017]){
+    box(shell,ice,1.038*s,1.573,z,.006,.167,.036).rotation.x=.38
+    for(const y of [1.504,1.64])ball(shell,chrome,s*1.044,y,z,.007,.012,.012)
+   }
+   rounded(dark,s*.65,1.019,back-.006,.109,.049,.101)
+   for(const y of [.224,.276])disc(chrome,s*.362,y,back+.15,.01,.02)
+   for(const z of [-1.54,-1.415,-1.29,-1.165])rounded(carbon,s*.501,1.017,z,.158,.031,.068,.012)
+   for(const z of [-.418,.23])path([[.907,belt,z],[.782,top-.146,z+.142]],carbon,.019)
+  }else{
+   // Brushed trim around the quad lamps, deep twin exhaust bezels,
+   // inset hood scoops and a polished fuel filler on the left shoulder.
+   for(const x of [.465,.728]){
+    for(const [r,z,m] of [[.119,.12,chrome],[.086,.134,tail],[.076,.145,carbon]]){
+     mesh(shell,new T.TorusGeometry(r,.006,7,40),m,x*s,.747,back+z)
+    }
+    mesh(shell,new T.TorusGeometry(.072,.008,7,36),chrome,s*x,.251,back+.169)
+    mesh(shell,new T.TorusGeometry(.106,.009,7,36),chrome,s*x,.632,-2.306)
+   }
+   path([[.264,.221,back+.157],[.324,.324,back+.141],[.588,.351,back+.12],[.854,.325,back+.09]],carbon,.024)
+   path([[.287,.56,back+.081],[.671,.55,back+.084],[.924,.585,back-.023],[.963,.62,back-.205]],chrome,.009)
+   for(const x of [.536,.602,.668])rounded(carbon,s*x,.467,back+.061,.021,.115,.028,.009).rotation.z=-s*.47
+   rounded(paint,s*.352,.95,-1.453,.258,.103,.557,.045).rotation.x=-.11
+   rounded(carbon,s*.352,.934,-1.733,.217,.053,.039,.017)
+   for(const z of [-.831,-.739,-.647])rounded(carbon,s*1.002,.643,z,.049,.231,.046,.021).rotation.x=.32
+   if(s<0){
+    const x=panel(1.335,8,s)[0]-.021
+    for(const [radius,offset,m] of [[.098,0,carbon],[.084,.009,chrome],[.061,.018,rim]]){
+     mesh(shell,new T.CylinderGeometry(radius,radius,.018,36),m,x-offset,.875,1.335).rotation.z=PI/2
+    }
+    rounded(chrome,x-.031,.875,1.335,.016,.025,.123)
+   }
+  }
+ }
+ if(rally){
+  for(let i=0;i<7;i++){
+   const v=.845+i*.019
+   tube(shell,carbon,Array.from({length:12},(_,k)=>{
+    const [x,y,z]=pane(.132+k*.067,v)
+    return [x,y+.003,z+.004]
+   }),.0025)
+  }
+  tube(shell,carbon,[[0,1.056,1.977],[.117,1.109,1.957],[.515,1.139,1.93]],.013)
+  rounded(carbon,0,1.459,1.637,.549,.055,.074)
+  rounded(tail,0,1.463,1.679,.466,.023,.014)
+ }else{
+  rounded(carbon,0,.326,back+.128,.691,.084,.061)
+  for(let j=-2;j<=2;j++)rounded(tail,j*.09,.328,back+.167,.079,.022,.011)
+ }
  weld(shell)
  return {root,shell,wheels,paint,tail,hood:top+.131}
 }

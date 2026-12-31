@@ -41,16 +41,16 @@ export function tireTrails(scene){
   if(garage)return
   const intensity=clamp((d.skid-.21)*1.47)
   if(intensity>.015){
-   const relative=d.heading-angle(d.s)
+   const relative=d.heading-angle(d.s,d.path)
    const halfWidth=.13
    const patches=[-1,1].map(side=>[-1,1].map(edge=>{
     const lateral=side*.884+halfWidth*edge
     const along=-1.34*cos(relative)-lateral*sin(relative)
-    const s=d.s+along/(Math.hypot(1,slope(d.s))*(1-curvature(d.s)*d.x))
-    const p=V(...roadFrame(d.s,d.x))
+    const s=d.s+along/(Math.hypot(1,slope(d.s,d.path))*(1-curvature(d.s,d.path)*d.x))
+    const p=V(...roadFrame(d.s,d.x,d.path))
     p.x+=-1.34*sin(d.heading)+lateral*cos(d.heading)
     p.z+=1.34*cos(d.heading)+lateral*sin(d.heading)
-    p.y=grade(s)+.012;return p
+    p.y=grade(s,d.path)+.012;return p
    }))
    for(let i=0;i<2;i++){
     const [a,b]=patches[i]
@@ -58,12 +58,12 @@ export function tireTrails(scene){
      const [c,e]=previous[i]
      for(const [j,p] of [c,e,b,c,b,a].entries()){
       pos.setXYZ(offset*6+j,p.x,p.y,p.z)
-      alpha.setX(offset*6+j,intensity*(.52-.3*U.wet.value-.25*U.snow.value))
+      alpha.setX(offset*6+j,intensity*(.52-.3*d.water-.25*U.snow.value))
      }
      offset=(offset+1)%capacity
      pos.needsUpdate=alpha.needsUpdate=true
     }
-    const dry=clamp(1-U.snow.value-U.wet.value)
+    const dry=clamp(1-U.snow.value-d.water)
     if(dry>.04){
      particles[head]={p:a,t:now,dx:random()*1.7-.85,dz:random()*1.7-.85,scale:.72+random(),opacity:intensity*dry}
      head=(head+1)%smokeCount

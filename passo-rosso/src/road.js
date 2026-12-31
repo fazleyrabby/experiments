@@ -3,8 +3,8 @@ import {field} from './sky.js'
 
 import {bend,slope,grade,shoulder,roadFrame,curvature} from './math.js'
 export {bend,slope,grade}
-export function point(s,x=0,lift=0){
- const [X,Y,Z]=roadFrame(s,x)
+export function point(s,x=0,lift=0,path=0){
+ const [X,Y,Z]=roadFrame(s,x,path)
  return V(X,Y+lift,Z)
 }
 export function bank(s,r,side){
@@ -25,8 +25,13 @@ export function landPoint(s,r,side){
 U.mirror={value:null}
 U.refMatrix={value:new T.Matrix4()}
 const asphalt=customize(lambert(0xffffff,{side:T.DoubleSide}),'asphalt',`
- float x=st.x,D=abs(x),s=st.y;
+ float x=st.x,s=st.y;
  float apron=profile.x,turn=abs(profile.y);
+ if(profile.z==2.&&s>0.){
+  x-=sign(x)*apron;
+  apron=0.;
+ }
+ float D=abs(x);
  vec2 uv=vec2(x,s),q=uv*vec2(1.6,.44);
  float low=fb(q*.447),t=fb(q*3.);
  // Two scales of pale aggregate in a dark tar binder, with broad patches
@@ -76,11 +81,17 @@ const asphalt=customize(lambert(0xffffff,{side:T.DoubleSide}),'asphalt',`
  vec3 color=mix(paving,vec3(.9,.41,.044),middle*worn);
  color=mix(color,vec3(.82,.805,.76),edge*worn);
  float rut=abs(abs(D-2.17+.11*sin(s*.28)+.04*sin(s*1.17))-.876);
- float packed=1.-smoothstep(.116,.324,rut+.05*t+.058*groove);
+ float packed=1.-smoothstep(.09,.34,rut+.04*(t+groove-1.));
+ float shade=profile.z==1.?1.:profile.z==-1.?.08:smoothstep(-.46,.90986,sin(.022*s-1.7));
+ float falls=(1.-smoothstep(9.,29.,abs(mod(s,1440.)-264.)))*smoothstep(-1.4,3.6,x)*step(0.,s);
+ float poolMask=smoothstep(.81,1.63,sin(.131*s+sin(.47*x)*1.7)+cos(.77*x-.061*s));
+ float water=max(max(wet,residual*(.15+.85*shade)),.46*falls)*(1.-snow);
+ float pooling=max(poolMask,.98*falls);
+ water*=.8+.2*pooling;
  float tread=smoothstep(.3,.7,fract(s*9.+rut*6.))*packed*(1.-smoothstep(7.,15.,length(cameraPosition-wp)));
  float slush=clamp(.94+.07*low+.063*dust-packed*(.46+.26*groove)-tread*.114,.11,1.);
  color=mix(color,paving*.61,snow);
- diffuseColor.rgb=mix(color*(1.-wet*.55),vec3(.79,.883,1.)*(.76+t*.35+dust*.17),slush*snow);
+ diffuseColor.rgb=mix(color*(1.-water*.55),vec3(.79,.883,1.)*(.76+t*.35+dust*.17),slush*snow);
 `,`
  vec3 E=normalize(cameraPosition-wp);
  vec3 baseN=normalize((vec4(normal,0.)*viewMatrix).xyz);
@@ -88,7 +99,7 @@ const asphalt=customize(lambert(0xffffff,{side:T.DoubleSide}),'asphalt',`
  float sunlight=sat(reflectedLight.directDiffuse.g/max(.003,diffuseColor.g)*1.66);
  vec3 R=reflect(-E,localNormal);
  float distanceToEye=length(cameraPosition-wp);
- float pools=smoothstep(.38,.59,low*.62+t*.24+dust*.14);
+ float pools=mix(smoothstep(.38,.59,low*.62+t*.24+dust*.14),1.,pooling);
  vec4 proj=refMatrix*vec4(wp,1.);
  vec2 uvRef=proj.xy/proj.w*.5+.5;
  vec2 warp=vec2(stone-.5,(dust-.5)*4.+(chips-.5)*2.+(low-.5)*2.);
@@ -96,13 +107,13 @@ const asphalt=customize(lambert(0xffffff,{side:T.DoubleSide}),'asphalt',`
  vec3 reflected=texture2D(mirror,clamp(uvRef,.001,.999),1.3-pools).rgb;
  float fres=pow(sat(1.-dot(E,baseN)),3.);
  float polish=.31+.53*path+.16*groove;
- outgoingLight+=vec3(.58,.77,1.)*fres*polish*.029*(1.-night)*(1.-wet);
- outgoingLight=mix(outgoingLight,reflected,(wet*(.14+.58*fres)*(.41+.59*pools)+snow*(.123+.35*packed)*fres)*sat(1.-distanceToEye/113.));
- outgoingLight+=vec3(1.2,.81,.42)*pow(sat(dot(R,sunDir)),36.)*(.021+wet*.36)*sunlight*(1.-cloud)*(1.-night);
- float gloss=wet*pools+snow*packed;
+ outgoingLight+=vec3(.58,.77,1.)*fres*polish*.029*(1.-night)*(1.-water);
+ outgoingLight=mix(outgoingLight,reflected,(water*(.14+.58*fres)*(.41+.59*pools)+snow*(.123+.35*packed)*fres)*sat(1.-distanceToEye/113.));
+ outgoingLight+=vec3(1.2,.81,.42)*pow(sat(dot(R,sunDir)),36.)*(.021+water*.36)*sunlight*(1.-cloud)*(1.-night);
+ float gloss=water*pools+snow*packed;
  float rough=mix(14.,145.,gloss);
  outgoingLight+=vec3(1.,.84,.61)*pow(sat(dot(R,sunDir)),rough)*(.041+gloss*2.)*sunlight*(1.-cloud)*(1.-night);
- float lit=max(night,wet*.39);
+ float lit=max(night,water*.39);
  for(int i=0;i<6;i++){
    vec3 pose=cars[i];
    vec2 d=wp.xz-pose.xy;
@@ -119,18 +130,18 @@ const asphalt=customize(lambert(0xffffff,{side:T.DoubleSide}),'asphalt',`
    outgoingLight+=mix(color,vec3(.9),snow*.58)*vec3(1.,1.,1.04)*headlights*lit*1.84;
    float behind=max(-a-2.,0.);
    float trail=exp(-abs(b-.735)*5.4-max(0.,behind+warp.y*.43)*.45)*smoothstep(1.84,2.34,-a);
-   outgoingLight+=vec3(1.,.012,.003)*trail*(wet*.84+.095*night+.03)*(i==0?1.+brake:1.);
+   outgoingLight+=vec3(1.,.012,.003)*trail*(water*.84+.095*night+.03)*(i==0?1.+brake:1.);
  }
  float lamp=abs(mod(s+24.,48.)-24.);
- outgoingLight+=vec3(1.,.497,.19)*night*exp(-lamp*lamp*.032-(x-3.7)*(x-3.7)*.054)*(.21+wet*.12);
-`,'uniform sampler2D mirror; uniform mat4 refMatrix;\n')
+ outgoingLight+=vec3(1.,.497,.19)*night*exp(-lamp*lamp*.032-(x-3.7)*(x-3.7)*.054)*(.21+water*.12);
+`,'uniform float residual; uniform sampler2D mirror; uniform mat4 refMatrix;\n')
 const setupAsphalt=asphalt.onBeforeCompile
 asphalt.onBeforeCompile=shader=>{
  setupAsphalt(shader)
- shader.vertexShader='attribute vec2 roadData; varying vec2 profile;\n'+shader.vertexShader.replace('localP=position;', 'profile=roadData; localP=position;')
- shader.fragmentShader='varying vec2 profile;\n'+shader.fragmentShader
+ shader.vertexShader='attribute vec3 roadData; varying vec3 profile;\n'+shader.vertexShader.replace('localP=position;', 'profile=roadData; localP=position;')
+ shader.fragmentShader='varying vec3 profile;\n'+shader.fragmentShader
 }
-const earth=customize(lambert(0xffffff,{side:T.DoubleSide}),'earth',`
+export const earth=customize(lambert(0xffffff,{side:T.DoubleSide}),'earth',`
  vec2 q=wp.xz+wp.y*vec2(.61,.48);
  float fine=fb(q*5.),k=fb(q*.46),chips=fb(q*19.);
  float stratum=fb(vec2(wp.z*.6,wp.y*3.3+k*3.+wp.z*.33));
@@ -142,27 +153,31 @@ const earth=customize(lambert(0xffffff,{side:T.DoubleSide}),'earth',`
  base*=mix(.39,1.,smoothstep(-8.74,-7.46,wp.y+k*.38));
  diffuseColor.rgb=mix(base*(1.-.37*wet),vec3(.81,.897,1.)*(.54+.35*fine+.43*k),snow*(1.-ledge*.45));
 `)
-const widths=[5.46,5.8,6.3,7,7.6,8.4,9.3,10.1,11.3,12.5,14,16,18,21,24,28,34,40,48,58,70,90,120,160,210,280,380]
+export const widths=[5.46,5.8,6.3,7,7.6,8.4,9.3,10.1,11.3,12.5,14,16,18,21,24,28,34,40,48,58,70,90,120,160,210,280,380]
 const concrete=lambert(0x77767a,{side:T.DoubleSide})
-export function terrain(group,start,len,roads,bridge){
+export function pavement(group,start,len,roads,path=0){
  // The bridge and the approach share identical edge samples. The deck
  // follows those samples instead of using flat, overlapping box segments.
  const nx=24,ny=len*2
  const roadGeo=surface(nx,ny,(u,v)=>{
   const s=start+v*len
-  return point(s,(2*u-1)*(5.6+shoulder(s))).toArray()
+  return point(s,(2*u-1)*(5.6+shoulder(s,path)),0,path).toArray()
  })
- const uv=roadGeo.attributes.uv,data=new T.BufferAttribute(new Float32Array(uv.count*2),2)
+ const uv=roadGeo.attributes.uv,data=new T.BufferAttribute(new Float32Array(uv.count*3),3)
  roadGeo.setAttribute("roadData",data)
  for(let j=0;j<=ny;j++){
-  const s=start+j*.5,w=shoulder(s),k=curvature(s)
+  const s=start+j*.5,w=shoulder(s,path),k=curvature(s,path)
   for(let i=0;i<=nx;i++){
    uv.setXY(j*(nx+1)+i,(2*i/nx-1)*(5.6+w),s)
-   data.setXY(j*(nx+1)+i,w,k)
+   data.setXYZ(j*(nx+1)+i,w,k,path)
   }
  }
  const road=mesh(group,roadGeo,asphalt)
  road.receiveShadow=true;roads.push(road)
+}
+export function terrain(group,start,len,roads,bridge){
+ pavement(group,start,len,roads)
+ const ny=len*2
  if(bridge){
   const cross=[[-6.54,-.92],[-6.54,-.035],[-5.57,-.035],[-5.57,-.23],[5.57,-.23],[5.57,-.035],[6.54,-.035],[6.54,-.92],[-6.54,-.92]]
   const slab=mesh(group,surface(cross.length-1,ny,(u,v,i)=>point(start+len*v,...cross[i]).toArray()),concrete)

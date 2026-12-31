@@ -199,9 +199,9 @@ export function pipeline(canvas,output){
  resize();if(!output)addEventListener('resize',resize)
  let frame=0,lastSky=-1,lastTime=0,lastMode=-1
  const previousPosition=V(),previousRotation=new T.Quaternion(),lastCapture=V()
- function draw(s,velocity,mode){
+ function draw(s,velocity,mode,path=0){
   const night=U.night.value,storm=U.cloud.value
-  const parts=stream(s,night)
+  const parts=stream(s,night,!!path)
   U.travel.value=s
   camera.updateMatrixWorld()
   currentVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -246,9 +246,9 @@ export function pipeline(canvas,output){
   }
   lastCapture.copy(env.position)
   fleet.visible=true
-  if(U.wet.value+U.snow.value>.003){
+  if(U.wet.value+U.snow.value+U.residual.value>.003||Math.abs(s%1440-264)<140){
    // Reflect the full camera basis across the local tangent plane on hills.
-   const m=slope(s),dy=(grade(s+.5)-grade(s-.5))/(1+m*m)
+   const m=slope(s,path),dy=(grade(s+.5,path)-grade(s-.5,path))/(1+m*m)
    const normal=V(-m*dy,1,dy).normalize()
    mirrorCam.copy(camera)
    mirrorCam.position.sub(U.carPos.value).reflect(normal).add(U.carPos.value)

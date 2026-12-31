@@ -4,17 +4,20 @@ import {angle,wrap,slope,grade,shoulder} from './math.js'
 
 export function pose(d,car,garage){
  const {id,s,heading}=d,x=garage?0:d.x
- const road=angle(s),yaw=garage?road:heading,relative=yaw-road
- const incline=Math.atan2(grade(s+.5)-grade(s-.5),Math.hypot(1,slope(s)))
- const p=point(s,x,.005),body=car.shell
+ const road=angle(s,d.path),yaw=garage?road:heading,relative=yaw-road
+ const incline=Math.atan2(grade(s+.5,d.path)-grade(s-.5,d.path),Math.hypot(1,slope(s,d.path)))
+ const p=point(s,x,.005,d.path),body=car.shell
  car.root.position.copy(p)
  car.root.rotation.set(incline*cos(relative),-yaw,-incline*sin(relative),'YXZ')
  body.rotation.z=garage?0:d.roll
  body.rotation.x=garage?0:d.pitch
- body.position.y=garage?0:.004*sin(d.rolling*1.48)+.014*d.impact
+ body.position.y=garage?0:d.heave
  car.tail.color.setRGB(d.braking?7:2.48,d.braking?.096:.02,.006)
  car.reverse.visible=!garage&&d.reverse
- for(const wheel of car.wheels){
+ for(const [i,wheel] of car.wheels.entries()){
+  const w=d.corners[i],side=Math.sign(wheel.parent.position.x)
+  wheel.parent.position.y=.354+(garage?0:w.road)
+  wheel.parent.rotation.z=side*((d.model===2?.012:.027)+(garage?0:w.travel*.43))
   const front=wheel.parent.position.z<0
   wheel.parent.rotation.y=front&&!garage?-d.steer:0
   wheel.rotation.x=garage?0:-(front?d.wheel:d.rearWheel)/.354
@@ -31,11 +34,11 @@ export function followCamera(camera){
  let heading=null,bank=0,reverseBlend=0
  return (d,car,garage,orbit,mode,dt)=>{
   const {s,velocity,x}=d,p=U.carPos.value
-  const tangent=angle(s),yaw=garage?tangent:d.heading
+  const tangent=angle(s,d.path),yaw=garage?tangent:d.heading
   const portrait=clamp((1.35-camera.aspect)*1.23)
   const speed=clamp(velocity/55,0,1.45)
   const slip=clamp(d.slip,-.86,.86)
-  const bump=.008*speed*(sin(s*.79)+.46*sin(s*2.7))+.027*d.impact*sin(74*U.tick.value)
+  const bump=d.heave*.64+.004*speed*sin(s*.79)+.027*d.impact*sin(74*U.tick.value)
   if(garage||heading===null||dt===0){heading=yaw;reverseBlend=0;bank=0}
   // Let the rear step out relative to the chase camera, then follow through a spin.
   reverseBlend+=((d.reverse?1:0)-reverseBlend)*(1-exp(-dt*5))
@@ -44,7 +47,7 @@ export function followCamera(camera){
   bank+=(-d.roll*.38-bank)*(1-exp(-dt*5.5))
   const viewYaw=garage||mode===1?yaw:heading
   const dir=V(sin(viewYaw),0,-cos(viewYaw)),right=V(cos(viewYaw),0,sin(viewYaw))
-  const incline=(grade(s+.5)-grade(s-.5))/Math.hypot(1,slope(s))
+  const incline=(grade(s+.5,d.path)-grade(s-.5,d.path))/Math.hypot(1,slope(s,d.path))
   dir.y=incline*cos(viewYaw-tangent)
   right.y=-incline*sin(viewYaw-tangent)
   const loc=(dz,y,dx=0)=>p.clone().addScaledVector(dir,dz).addScaledVector(right,dx).add(V(0,y,0))
@@ -65,9 +68,9 @@ export function followCamera(camera){
    // When the camera swings outside a hairpin, lift over banks and keep
    // the car framed. Preserve its orbit instead of clipping into the slope.
    const delta=camera.position.clone().sub(p)
-   const station=s+(delta.x*sin(tangent)-delta.z*cos(tangent))/Math.hypot(1,slope(s))
+   const station=s+(delta.x*sin(tangent)-delta.z*cos(tangent))/Math.hypot(1,slope(s,d.path))
    const out=x+delta.x*cos(tangent)+delta.z*sin(tangent)
-   const edge=max(0,abs(out)-4.53-shoulder(station))
+   const edge=max(0,abs(out)-4.53-shoulder(station,d.path))
    if(edge>0){
     const trim=min(edge,max(0,abs(out-x)-4.5))
     camera.position.addScaledVector(V(cos(tangent),0,sin(tangent)),-Math.sign(out)*trim)

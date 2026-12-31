@@ -1,4 +1,6 @@
-import {abs,clamp,cos,sin,exp,min,max,lerp,sqrt,angle,wrap,curvature,slope,grade,shoulder,padCenter} from './math.js'
+import {abs,clamp,cos,sin,exp,min,max,lerp,sqrt,angle,wrap,curvature,slope,grade,shoulder,padCenter,shared,inFork,pathAt,lake,forest,smooth} from './math.js'
+
+import {contacts,friction,surfaceAt,suspension} from './contact.js'
 
 export const length=4800
 const arc=[0]
@@ -19,60 +21,128 @@ export const specs=[
  {name:'Neve RX',layout:'AWD',mass:1260,power:301,launch:9.5,brakes:11.6,top:68,front:.555,cg:.54,inertia:1.12,
   grip:[1.09,.998,.70],lock:.66,response:10.7,stability:2.18,breakaway:.13,aero:.000021,bands:[0,17,27,37,47,58,69]}
 ]
-export function gripAt(c,wet,snow){
- return c.grip[0]+(c.grip[1]-c.grip[0])*wet+(c.grip[2]-c.grip[0])*snow
-}
 const damp=(a,b,k,dt)=>lerp(a,b,1-exp(-k*dt))
 function driver(id,s,x,v){
  return {id,s,x,model:id%3,velocity:v,along:v,slide:0,heading:angle(s),spin:0,steer:0,forward:v,side:0,
-  rolling:0,wheel:0,rearWheel:0,stamp:0,braking:false,hand:false,reverse:false,hold:0,slip:0,skid:0,
+  corners:suspension(),commit:-1,nextPreview:0,water:0,puddle:0,pack:0,rolling:0,wheel:0,rearWheel:0,stamp:0,braking:false,hand:false,reverse:false,hold:0,slip:0,skid:0,
   ax:0,ay:0,pitch:0,roll:0,heave:0,impact:0,throttle:0,drift:0,drifting:false}
 }
-export function createRun(racing,model=0,pad=false){
- const drivers=Array.from({length:racing?6:1},(_,id)=>
-  driver(id,pad?padCenter:[0,19,38,55,75,94][id],pad?0:id%2?-2.16:1.57,pad?0:racing?40+id*.42:30))
+export function createRun(racing,model=0,pad=false,standing=false){
+ standing=standing&&racing
+ const drivers=Array.from({length:racing?6:1},(_,id)=>{
+  const s=pad?padCenter:standing?id*4:[0,16,29,42,55,68][id]
+  const d=driver(id,s,pad?0:id%2?-2.16:1.57,pad||standing?0:racing?36+id*.28:30)
+  d.path=racing?0:shared
+  return d
+ })
  drivers[0].model=model
- return {racing,drivers,time:0,auto:!pad,done:false,rank:6,goal:1.57}
+ return {racing,pad,drivers,time:0,auto:!pad&&!standing,done:false,rank:6,standing,
+  countdown:standing?3:0,assist:0,residual:0,choice:lake,brakeCue:0,bendDir:0}
 }
 export function recover(run){
  const p=run.drivers[0]
  const lane=[1.7,-1.7,0].find(x=>!run.drivers.slice(1).some(o=>abs(o.s-p.s)<6&&abs(o.x-x)<2.3))
- Object.assign(p,driver(0,p.s,lane??1.7,0),{model:p.model,rolling:p.rolling})
+ Object.assign(p,driver(0,p.s,lane??1.7,0),{model:p.model,rolling:p.rolling,path:p.path,heading:angle(p.s,p.path)})
+ run.assist=0
 }
 export function autopilot(run,enabled){
  const d=run.drivers[0]
- if(enabled&&(d.reverse||abs(wrap(d.heading-angle(d.s)))>.86||abs(d.x)>4.5))recover(run)
+ if(enabled&&(d.reverse||abs(wrap(d.heading-angle(d.s,d.path)))>.86||abs(d.x)>4.5))recover(run)
+ run.assist=run.auto&&!enabled?1:0
  run.auto=enabled
 }
+function fork(run,d){
+ if(run.racing)return
+ const inside=inFork(d.s)
+ if(inside&&d.path===shared){
+  d.path=d.x<0?lake:forest
+  d.x-=d.path*5.6
+  run.choice=d.path
+ }else if(!inside&&d.path!==shared){
+  d.x+=d.path*5.6
+  d.path=shared
+ }
+}
+// Sample the speed envelope far enough ahead to warn the player before
+// braking begins. Use the same local conditions when planning for rivals.
+function preview(run,d,c,wet,snow){
+ const v=d.velocity
+ const route=d.path===shared?run.auto?run.choice:d.x<0?lake:forest:d.path
+ let limit=c.top,cue=0,dir=0,margin=Infinity
+ for(let dist=0;dist<=180;dist+=9){
+  const s=d.s+dist,path=pathAt(s,route)
+  const k=curvature(s,path)
+  if(abs(k)<.001)continue
+  const q=surfaceAt(s,d.x,wet,snow,run.residual,path)
+  // Avoid planning an entire turn on a narrow strip of compacted snow.
+  q.packed=min(q.packed,.24)
+  const mu=friction(c,q)
+  const corner=sqrt(mu*(8.05-1.16*snow)/(.00025+abs(k)))
+  limit=min(limit,sqrt(corner**2+max(0,dist-11-4*snow)*mu*(10.2-1.4*snow)))
+  const room=dist-(v*v-corner*corner)/(mu*12.5)
+  if(v>corner+1.5&&room<margin&&room<v*1.24+6){
+   margin=room;cue=corner;dir=Math.sign(k)
+  }
+ }
+ if(!d.id){run.brakeCue=cue;run.bendDir=dir}
+ d.limit=limit
+ d.nextPreview=run.time+.115
+}
 
-// Use the same tire model for cruise and manual driving. Preview the next
-// bend, request steering and pedals, and let the chassis choose its path.
+// Enter wide, clip the apex, then unwind. Commit to a pass for long
+// enough to get alongside. An overlapping car always gets a full lane.
 function pilot(run,d,c,mu){
- const {id,s,x,velocity:v}=d
+ const {id,s,x,velocity:v,path}=d
  const look=clamp(v*.47,6,27)
- const turn=curvature(s+look*.54)
- let aim=(id%2?-2.08:2.06)+.21*sin(s*.025+id)
- let target=(id?43+id*1.46+3.7*sin(run.time*.22+id*1.9):run.racing?53+1.9*sin(run.time*.23):32)*min(1,sqrt(mu/1.13))
- for(let dist=0;dist<=135;dist+=15){
-  const limit=mu*8.55/(.00025+abs(curvature(s+dist)))
-  target=min(target,sqrt(limit+max(0,dist-12)*mu*11))
+ const turn=curvature(s+look*.54,path)
+ const now=curvature(s,path),ahead=curvature(s+look*2.15,path)
+ let aim=clamp(240*turn+75*now-162*ahead,-2.72,2.72)*clamp(mu*1.66,.47,1)
+ let target=(id?46+id*.91+2.6*sin(run.time*.22+id*1.9):run.racing?53+1.9*sin(run.time*.23):32)*min(1,sqrt(mu/1.13))
+ // Drivers in front take fewer risks as the pack stretches out.
+ const lead=clamp((s-run.drivers[0].s-28)/165)
+ const chase=clamp((run.drivers[0].s-s-18)/110)
+ if(id)target=min(target,d.limit)*(.96-.295*lead+.077*chase)
+ else target=min(target,d.limit)
+ if(!run.racing){
+  const apron=shoulder(s,path)
+  aim=path===shared&&s>=0?lerp(1.44,run.choice*5.6,smooth(apron/4.6)):aim*.38
  }
- let next=null
- for(const other of run.drivers){
-  const gap=other.s-s
-  if(gap>0&&gap<54&&(!next||other.s<next.s))next=other
-  if(gap>0&&gap<20&&abs(x-other.x)<2.36)target=min(target,max(0,other.along)+(gap-8)*.99)
+ let next=null,behind=null
+ for(const o of run.drivers){
+  const gap=o.s-s
+  if(gap>4.8&&gap<45&&(!next||o.s<next.s))next=o
+  if(gap< -5&&gap> -24&&(!behind||o.s>behind.s))behind=o
  }
- if(!id){
-  if(next&&next.s-s<45)run.goal=next.x>0?-2.05:2.05
-  if(!next&&run.drivers.every(o=>o===d||abs(o.s-s)>12))run.goal=1.57
-  aim=run.goal
+ if(next&&next.s-s<31&&(next.along<d.along+1.2||next.s-s<16)){
+  if(run.time>d.commit){
+   d.pass=abs(next.x)>.85?-Math.sign(next.x):Math.sign(aim-next.x)||1
+   d.commit=run.time+1.55
+  }
+  aim=d.pass*2.58
+ }else if(run.time<d.commit)aim=d.pass*2.35
+ else if(behind&&behind.along>d.along+.4){
+  // Cover the inside only before the challenger draws alongside.
+  aim=clamp((ahead||turn)*375,-2.16,2.16)
  }
- aim-=clamp(turn*51,-.49,.49)
- const error=wrap(angle(s)-d.heading)
+ let left=-3.55,right=3.55
+ for(const o of run.drivers){
+  if(o===d)continue
+  const gap=o.s-s
+  if(abs(gap)<8.4){
+   const side=x===o.x?id-o.id:x-o.x
+   if(side>0)left=max(left,o.x+2.69)
+   else right=min(right,o.x-2.69)
+  }
+  if(gap>0&&gap<24&&abs(x-o.x)<2.62){
+   const closing=max(0,d.along-o.along)
+   if(gap<10+closing*1.2)target=min(target,max(0,o.along)+(gap-8)*1.16)
+  }
+ }
+ if(run.racing)aim=clamp(aim,clamp(left,-3.55,3.55),clamp(right,-3.55,3.55))
+ const error=wrap(angle(s,path)-d.heading)
  const steer=2.68*turn+clamp(aim-x,-3,3)*5.36/(look*look)+error*5.36/look-.07*(d.spin-turn*v)
  const demand=(target-d.along)*1.36
- return {steer,gas:clamp(demand/7),brake:clamp(-demand/9),hand:false,aim}
+ return {steer,gas:clamp(demand/7),brake:clamp(-demand/9),hand:false,aim,assist:1}
 }
 function pedals(d,c,input,dt){
  const left=+input.has('a'),right=+input.has('d')
@@ -89,7 +159,7 @@ function pedals(d,c,input,dt){
 
 function integrate(d,c,ctl,dt,mu,wet,snow){
  const {gas,brake,hand}=ctl
- const heading=angle(d.s),relative=wrap(d.heading-heading)
+ const heading=angle(d.s,d.path),relative=wrap(d.heading-heading)
  const cs=cos(relative),sn=sin(relative)
  // Resolve velocity in the car frame. Yaw and translation evolve independently.
  const u=d.along*cs+d.slide*sn,v=d.slide*cs-d.along*sn,speed=Math.hypot(u,v)
@@ -98,7 +168,9 @@ function integrate(d,c,ctl,dt,mu,wet,snow){
  d.throttle=damp(d.throttle,gas,gas?8:16,dt)
  d.hand=hand
  const trail=2.68*c.front,nose=2.68-trail
- const loadF=clamp(c.front-c.cg*d.ax/26.29,.25,.75)
+ const springs=d.corners
+ const transfer=(springs[0].load+springs[2].load-springs[1].load-springs[3].load)/8
+ const loadF=clamp(c.front+.58*transfer-.42*c.cg*d.ax/26.29,.25,.75)
  const grip=9.81*mu*(1+c.aero*speed*speed)
  const awd=c.layout==='AWD'
  const power=min(c.launch,c.power*930/(c.mass*max(5,abs(u))))
@@ -109,7 +181,7 @@ function integrate(d,c,ctl,dt,mu,wet,snow){
  const slipRear=Math.atan2(v-trail*d.spin,max(abs(u),2.7))
  const powerSlide=clamp((abs(slipRear)-.085)*3.3)*d.throttle
  const loss=hand?.93:powerSlide*c.breakaway*(1+.37*wet+.55*snow)
- const frontLimit=grip*loadF,rearLimit=grip*(1-loadF)
+ const frontLimit=grip*loadF*d.frontGrip/mu,rearLimit=grip*(1-loadF)*d.rearGrip/mu
  const driveGrip=grip*(awd?.95:.74)*(hand?1:1-.39*clamp(abs(slipRear)*3)*(1-c.breakaway))
  const engine=clamp(drive,-driveGrip,driveGrip)
  const longitudinalFront=engine*(awd?.36:0)-stop*loadF*Math.sign(u)
@@ -133,15 +205,15 @@ function integrate(d,c,ctl,dt,mu,wet,snow){
  if(ctl.aim!==undefined){
   // Cruise uses stability control and a preview of the required centripetal
   // acceleration. The steering servo can counter a slide after a collision.
-  const bend=curvature(d.s)*d.along**2
+  const bend=curvature(d.s,d.path)*d.along**2
   const lane=clamp((ctl.aim-d.x)*5.8-4.25*d.slide,-grip*.67,grip*.67)
   const capacity=grip*sqrt(max(.49,1-(stop/grip)**2))
-  lateral=clamp(bend+lane,-capacity,capacity)
+  lateral=lerp(lateral,clamp(bend+lane,-capacity,capacity),ctl.assist)
   const yawTarget=heading+Math.atan2(d.slide,max(6,d.along))+clamp(lateral*.004,-.064,.064)
-  const rate=curvature(d.s)*d.along+wrap(yawTarget-d.heading)*7.5
-  d.spin=damp(d.spin,rate,30,dt)
+  const rate=curvature(d.s,d.path)*d.along+wrap(yawTarget-d.heading)*7.5
+  d.spin=damp(d.spin,rate,30*ctl.assist,dt)
  }
- const incline=(grade(d.s+.25)-grade(d.s-.25))*2/Math.hypot(1,slope(d.s))
+ const incline=(grade(d.s+.25,d.path)-grade(d.s-.25,d.path))*2/Math.hypot(1,slope(d.s,d.path))
  let a=d.along+dt*(ax*cs-ay*sn-9.81*incline*clamp(speed*1.5))
  let b=d.slide+dt*lateral
  const handDrag=hand?(gas?.48:4.6)*mu:0
@@ -154,24 +226,22 @@ function integrate(d,c,ctl,dt,mu,wet,snow){
   const k=max(limit, speed-8*dt)/Math.hypot(a,b);a*=k;b*=k
  }
  d.heading+=d.spin*dt
- const scale=Math.hypot(1,slope(d.s))*(1-curvature(d.s)*d.x)
+ const scale=Math.hypot(1,slope(d.s,d.path))*(1-curvature(d.s,d.path)*d.x)
  d.s+=a*dt/scale;d.x+=b*dt
- const delta=angle(d.s)-heading
+ const delta=angle(d.s,d.path)-heading
  d.along=a*cos(delta)+b*sin(delta);d.slide=b*cos(delta)-a*sin(delta)
  d.ax=damp(d.ax,ax,9,dt);d.ay=damp(d.ay,lateral*cs-ax*sn,10,dt)
- d.pitch=damp(d.pitch,clamp(d.ax*c.cg*.008,-.055,.046),11,dt)
- d.roll=damp(d.roll,clamp(d.ay*c.cg*.011,-.08,.08),9,dt)
  d.impact*=exp(-dt*6)
- d.braking=!!brake||hand
+ d.braking=brake>.03||hand
  d.skid=damp(d.skid,clamp((abs(slipRear)-.105)*2.1+(hand?.67:0))*clamp(speed/5),9,dt)
  d.rolling+=speed*dt
  d.wheel+=u*dt
  d.rearWheel+=(hand&&!gas?0:u+direction*gas*d.skid*(awd?5:14))*dt
 }
 function constrain(d){
- const rel=d.heading-angle(d.s)
+ const rel=d.heading-angle(d.s,d.path)
  // Project the chassis footprint onto the road normal, including during spins.
- const edge=5.54+shoulder(d.s)-abs(cos(rel))*1.06-abs(sin(rel))*2.33
+ const edge=5.54+shoulder(d.s,d.path)-abs(cos(rel))*1.06-abs(sin(rel))*2.33
  if(abs(d.x)<=edge)return
  const side=Math.sign(d.x)
  d.x=side*edge
@@ -199,17 +269,43 @@ function collide(a,b){
  const impulse=max(0,(b.along-a.along)*ns+(b.slide-a.slide)*nx)*1.14
  const massA=specs[a.model].mass,massB=specs[b.model].mass
  for(const [d,k] of [[a,massB/(massA+massB)],[b,-massA/(massA+massB)]]){
-  d.x+=depth*k*nx;d.s+=depth*k*ns/Math.hypot(1,slope(d.s))
+  d.x+=depth*k*nx;d.s+=depth*k*ns/Math.hypot(1,slope(d.s,d.path))
   d.along+=impulse*k*ns;d.slide+=impulse*k*nx;d.impact=max(d.impact,clamp(impulse*.1))
  }
 }
 export function step(run,input,dt,wet,snow){
  const {drivers,racing}=run,player=drivers[0]
+ run.residual=max(wet,run.residual*exp(-dt/21))
+ if(run.countdown>0){
+  run.countdown=max(0,run.countdown-dt)
+  return
+ }
+ if(!run.time&&!run.standing&&!run.pad){
+  const pace=1-.18*wet-.48*snow
+  for(const d of drivers){d.forward*=pace;d.along*=pace;d.velocity*=pace}
+ }
  run.time+=dt
  for(const d of drivers){
-  const c=specs[d.model],mu=gripAt(c,wet,snow)
-  const ctl=d.id||run.auto?pilot(run,d,c,mu):pedals(d,c,input,dt)
-  integrate(d,c,ctl,dt,mu,wet,snow)
+  const c=specs[d.model],mu=contacts(d,c,dt,wet,snow,run.residual)
+  if(run.time>=d.nextPreview)preview(run,d,c,wet,snow)
+  let ctl
+  if(d.id||run.auto)ctl=pilot(run,d,c,mu)
+  else{
+   ctl=pedals(d,c,input,dt)
+   if(ctl.hand)run.assist=0
+   if(run.assist>0){
+    const guide=pilot(run,d,c,mu)
+    const f=smooth(run.assist)*(ctl.steer?.32:1)
+    ctl.aim=guide.aim
+    ctl.assist=f
+    ctl.steer=lerp(ctl.steer,guide.steer,f)
+    ctl.brake=max(ctl.brake,f*guide.brake)
+    ctl.gas*=1-ctl.brake
+    run.assist=max(0,run.assist-dt/1.35)
+   }
+  }
+  integrate(d,c,ctl,dt,mu,d.water,snow)
+  fork(run,d)
   constrain(d)
  }
  for(let i=0;i<drivers.length;i++)for(let j=i+1;j<drivers.length;j++){
@@ -218,7 +314,7 @@ export function step(run,input,dt,wet,snow){
  }
  for(const d of drivers){
   constrain(d)
-  const yaw=d.heading-angle(d.s)
+  const yaw=d.heading-angle(d.s,d.path)
   d.velocity=Math.hypot(d.along,d.slide)
   d.forward=d.along*cos(yaw)+d.slide*sin(yaw)
   d.side=d.slide*cos(yaw)-d.along*sin(yaw)
