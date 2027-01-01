@@ -39,7 +39,14 @@ export const angle=(s,path)=>Math.atan(slope(s,path))
 export const wrap=a=>Math.atan2(sin(a),cos(a))
 export const curvature=(s,path)=>(angle(s+.5,path)-angle(s-.5,path))/Math.hypot(1,slope(s,path))
 export const padCenter=-144
+export function turnout(s){
+ if(s<0)return 0
+ const t=s%1440
+ return 8*smooth((45-min(abs(t-432),abs(t-624)))/22)
+}
+export const tunnel=s=>s>=0&&s%1440>=1344
 export function shoulder(s,path){
+ if(s>=0&&turnout(s)>0)return turnout(s)
  if(path===shared&&s>=0)return 5.6*smooth((336-abs(s%1440-1008))/96)
  return 24*smooth((120-abs(s-padCenter))/68)
 }

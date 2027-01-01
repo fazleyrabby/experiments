@@ -87,3 +87,46 @@ footer{gap:6px;margin-top:18px}footer button{border-radius:5px;flex:1;background
 @media(max-width:560px){header{gap:4px}nav button{font-size:9px;padding:0 6px}#tools button{width:26px}}
 @media(max-width:380px){nav button{padding:0 4px;letter-spacing:.07em}#tools button{width:23px}}
 @media(max-width:336px){body{--edge:7px}#tools button{width:21px}nav button{font-size:8px}}
+#actions,#stopRec,.strip{position:fixed;left:50%;transform:translateX(-50%);bottom:5.2vh;border-radius:6px;background:#0b111dd9;color:white}
+#actions,#stopRec{padding:8px 11px;font-size:10px}
+#actions:hover{background:#cf3927}
+#stopRec{top:12%;bottom:auto;background:#b2271b;z-index:5}
+#telemetry{font-size:11px;letter-spacing:.06em;font-weight:700;margin:4px 0;text-shadow:0 1px 3px black}
+#condition{margin-top:12px;background:#ffffff09;border-radius:6px;font-size:11px;letter-spacing:.01em}
+#condition summary{cursor:pointer;padding:12px 10px;color:#dde6f1;font-size:10px;text-transform:uppercase;font-weight:700;letter-spacing:.1em}
+#condition summary span{float:right;color:#90ffcf}
+#condition table{border-collapse:collapse;width:100%;font-size:11px}
+#condition td,#condition th{padding:6px 4px;text-align:right;border-top:1px solid #ffffff13}
+#condition th{color:#aab8c9;font-size:10px;font-weight:500}
+#condition tr>:first-child{text-align:left;padding-left:10px}
+#condition tr>:last-child{padding-right:10px}
+#brakeState{padding:8px 10px 12px;color:#90ffcf}
+#condition .warning,#condition summary .warning,#brakeState.warning{color:#ffc381}
+#graphicsStatus{float:right;color:#90ffcf;letter-spacing:.06em;font-weight:500}
+#graphics,#studioActions,#assists,#stops{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#studioActions button,#graphics button,#assists button,#mapPanel button,.strip button{background:#ffffff12;font-size:10px;letter-spacing:.065em;padding:11px 7px;border-radius:5px}
+#studioActions button:hover,#mapPanel button:hover,.strip button:hover,#graphics button:hover,#assists button:hover{background:#ffffff2a}
+#setup h3{font-size:11px;text-transform:uppercase;letter-spacing:.16em;margin:18px 0 9px;color:#b8c1ce}
+#graphics button[aria-pressed=true],#assists button[aria-pressed=true],.strip button[aria-pressed=true]{color:#90ffcf;background:#1b493f}
+#assists button:disabled{opacity:.42;cursor:default}
+#shiftGuide{font-size:12px}
+#panel,#mapPanel{touch-action:pan-y;overflow-y:auto}
+#mapPanel{width:min(700px,96vw)}
+#mapPanel .row,.strip{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#mapPanel .row button{font-size:20px;padding:4px 15px}
+#atlasMap{width:100%;margin:12px 0;border-radius:6px;cursor:pointer}
+#mapPanel #backDrive,.strip #saveShot,.strip #endFilm{background:#df3929}
+.strip{background:#0d1421ed;padding:10px;max-width:96vw;flex-wrap:wrap;justify-content:center;width:max-content}
+.strip input{display:block;width:clamp(92px,10vw,165px);margin-top:6px;accent-color:#ff4432;touch-action:none}
+.strip label{padding:2px 8px}
+.strip #seek{margin:0;width:clamp(105px,23vw,360px)}
+#toast{z-index:5}
+@media(pointer:coarse){#actions{bottom:calc(5vh + 52px)}}
+@media(max-width:490px){#actions{top:calc(clamp(18px,4.5vh,50px) + 58px);right:var(--edge);bottom:auto;left:auto;transform:none}#panel,#mapPanel{padding:16px}}
+#hud.cockpit .readout,#hud.cockpit #rev,#hud.cockpit #telemetry{display:none}
+@media(min-width:491px){#hud.cockpit #actions{left:auto;right:var(--edge);transform:none;bottom:calc(5.2vh + 40px)}}
+#studioActions button:disabled{opacity:.45;cursor:default}
+
+#touch #paddles{position:absolute;bottom:59px;left:50%;transform:translateX(-50%)}
+#touch #paddles button{font-size:14px;border-radius:10px}
+@media(pointer:coarse) and (min-width:491px){#hud #actions{left:50%;top:16%;right:auto;bottom:auto;transform:translateX(-50%)}}

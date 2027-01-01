@@ -2,7 +2,8 @@
 import {motor as revs} from './drive.js'
 export function sound(ctx=new AudioContext()){
  const bus=ctx.createGain(),limit=ctx.createDynamicsCompressor()
- bus.connect(limit).connect(ctx.destination);bus.gain.value=0
+ const monitor=ctx.createGain()
+ bus.connect(limit).connect(monitor).connect(ctx.destination);bus.gain.value=0
  const tone=(type,hz,gain,node=bus)=>{
   const o=ctx.createOscillator(),g=ctx.createGain()
   o.type=type;o.frequency.value=hz;g.gain.value=gain;o.connect(g).connect(node);o.start()
@@ -46,7 +47,7 @@ export function sound(ctx=new AudioContext()){
   }
   o.start(t);o.stop(t+1);o.onended=()=>p.disconnect()
  }
- return {ctx,update(run,rpm,wet,snow,night,on,t=ctx.currentTime){
+ return {ctx,output:limit,monitor,update(run,rpm,wet,snow,night,on,t=ctx.currentTime){
   const v=run.drivers[0].velocity/65
   function set(param,x,dt=.08){param.setTargetAtTime(x,t,dt)}
   set(bus.gain,on?.78:0)
@@ -55,7 +56,7 @@ export function sound(ctx=new AudioContext()){
   set(falls,.28*water);set(base,.39*water)
   set(induction,.086*d.throttle+.038*v)
   for(const [i,{pan,rumble,exhaust,tires}] of pack.entries()){
-   const other=run.drivers[i+1]
+   const other=run.drivers[i+1]||run.traffic?.[i]
    if(!other){
     set(rumble[1],0);set(exhaust[1],0);set(tires[1],0);continue
    }

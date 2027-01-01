@@ -1,9 +1,10 @@
+import {inVillage} from './riva.js'
 import {T,V,sin,cos,PI,rng,min,max,abs,smooth,lerp,mesh,canvasMap,basic,surface} from './core.js'
 import {angle,shoulder,inFork,shared,lake,forest,spread} from './math.js'
 import {point,pavement,earth,landPoint,widths} from './road.js'
 
 // Cross sections at the entrances use the same sampling as the main road.
-function verge(s,r,side,path){
+export function verge(s,r,side,path){
  const blend=smooth((336-abs(s%1440-1008))/74)
  const dist=r-5.46
  const h=side<0?-min(22,max(0,dist-.8)*.89):max(0,dist-1.4)*(.69+.26*sin(s*.029))
@@ -25,7 +26,7 @@ export function forkTerrain(group,start,len,roads){
   return median(s,u).toArray()
  }),earth).receiveShadow=true
 }
-function median(s,u){
+export function median(s,u){
  const p=point(s,5.55,-.082,lake),q=point(s,-5.55,-.082,forest)
  p.lerp(q,u)
  p.y+=(2.4+1.22*sin(s*.088+u*13)+.72*cos(s*.22+u*27))*sin(u*PI)*spread(s)
@@ -84,6 +85,6 @@ export function decorateFork(start,len,add,{steel,iron,reflector,plants,treeGeo,
  }
  if(split)for(let i=0;i<156;i++){
   const s=start+len*random(),u=.11+.78*random()
-  if(min(u,1-u)*spread(s)>.057)tree(median(s,u),8+random()*14)
+  if(!inVillage(s,u)&&min(u,1-u)*spread(s)>.057)tree(median(s,u),8+random()*14)
  }
 }

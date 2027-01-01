@@ -1,4 +1,4 @@
-import {T,V,abs,sin,cos,max,sqrt,clamp,rng,mesh,surface,customize,lambert,basic} from './core.js'
+import {T,U,glsl,V,abs,sin,cos,max,sqrt,clamp,rng,mesh,surface,customize,lambert,basic} from './core.js'
 import {field} from './sky.js'
 import {point} from './road.js'
 
@@ -42,9 +42,50 @@ const pool=customize(basic(0xffffff,{side:T.DoubleSide}),'basin',`
  diffuseColor.rgb=mix(vec3(.023,.134,.122),vec3(.68,.83,.88),white*white)*(1.-night*.93);
 `)
 
+// Ballistic spray at the impact line, then a lighter plume blown over
+// the basin. All seeds are local to this section so a revisit is identical.
+const sprayMist=new T.ShaderMaterial({
+ uniforms:U,transparent:true,depthWrite:false,
+ vertexShader:glsl+`
+  attribute vec3 seed;
+  varying float alpha;
+  uniform float res;
+  void main(){
+   float fine=step(.67,seed.y);
+   float life=fract(seed.x+tick*mix(1.37,.41,fine));
+   vec3 p=position;
+   p.x-=life*(.8+seed.z*2.1+fine*2.);
+   p.z+=life*(seed.x-.5)*5.;
+   p.y+=life*(1.-life)*6.7*seed.z+fine*life*2.4;
+   vec4 q=viewMatrix*vec4(p,1.);
+   gl_Position=projectionMatrix*q;
+   gl_PointSize=clamp(res*mix(.045,.44+life*1.74,fine)/max(1.,-q.z),1.,146.);
+   alpha=mix(.67,.087,fine)*sin(3.14159*life)*smoothstep(1.,4.,-q.z);
+   if(detail<.5&&seed.x>.55)alpha=0.;
+  }`,
+ fragmentShader:glsl+`
+  varying float alpha;
+  void main(){
+   float soft=1.-smoothstep(.06,.5,length(gl_PointCoord-.5));
+   gl_FragColor=vec4(vec3(.87,.95,1.)*(1.-.42*cloud)*(1.-.88*night),alpha*soft);
+  }`
+})
+function splash(group,mid){
+ const r=rng(mid+13),points=[],seeds=[],geo=new T.BufferGeometry()
+ for(let i=0;i<830;i++){
+  const p=point(mid+10*(r()-.5),8.74+r(),.22)
+  points.push(p.x,p.y,p.z);seeds.push(r(),r(),r())
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,3))
+ geo.computeBoundingSphere();geo.boundingSphere.radius+=6
+ const drops=new T.Points(geo,sprayMist)
+ drops.renderOrder=3;drops.layers.set(1);group.add(drops)
+}
 export function cascade(group,start,add,stone,rockGeo){
  const r=rng(start+934)
  const mid=start+72
+ splash(group,mid)
  const cliffHeight=s=>Math.pow(clamp(1-abs(s-mid+4)/39),.48)*(15.5+4*field(s*.17,1))
  const cols=130,rows=46
  const cut=surface(cols,rows,(u,v)=>{

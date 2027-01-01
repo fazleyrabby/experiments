@@ -34,6 +34,7 @@ export function mountains(scene){
     vec3 deep=mix(vec3(.047,.076,.151),vec3(.001,.003,.014),pow(sat(y*1.45),.47));
     float star=texture2D(grain,floor(d.xy*860.+d.z*390.)/512.).g;
     deep+=step(.996,star)*.77*smoothstep(.14,.66,y);
+    blue=mix(blue,mix(vec3(1.95,.64,.2),vec3(.095,.171,.386),smoothstep(.0,.72,y))+vec3(3.2,1.22,.34)*pow(s,18.),golden);
     vec3 col=mix(blue,deep,night);
     col+=mix(vec3(14.,10.,6.),vec3(.92,1.1,1.3),night)*smoothstep(.99984,.99992,s);
     col+=night*vec3(.24,.36,.5)*pow(s,200.);
@@ -46,6 +47,7 @@ export function mountains(scene){
     vec3 vapor=mix(vec3(2.,1.94,1.85),vec3(.59,.74,.91),smoothstep(.48,.69,v));
     vapor*=mix(1.,.16+.56*(1.-v),cloud);
     vapor*=mix(vec3(1.),vec3(.021,.036,.069),night);
+    vapor*=mix(vec3(1.),vec3(1.25,.53,.32),golden);
     col=mix(col,vapor,cover);
     gl_FragColor=vec4(mix(mist,col,smoothstep(-.025,.125,d.y)),1.);
    }`

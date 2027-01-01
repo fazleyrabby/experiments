@@ -1,6 +1,8 @@
 import {abs,clamp,cos,sin,exp,min,max,lerp,sqrt,angle,wrap,curvature,slope,grade,shoulder,padCenter,shared,inFork,pathAt,lake,forest,smooth} from './math.js'
 
-import {contacts,friction,surfaceAt,suspension} from './contact.js'
+import {profiles,scout,tactics,wakes} from './rivals.js'
+import {defaults,thermal,drivetrain,traffic,pickup} from './systems.js'
+import {contacts,friction,surfaceAt,suspension,downforce} from './contact.js'
 
 export const length=4800
 const arc=[0]
@@ -35,9 +37,25 @@ export const specs=[
   grip:[1.09,.998,.70],lock:.66,response:10.7,stability:2.18,breakaway:.13,aero:.000021,bands:[0,17,27,37,47,58,69]}
 ]
 const damp=(a,b,k,dt)=>lerp(a,b,1-exp(-k*dt))
+const condition=()=>({temp:48,disc:0,fade:0,corners:suspension(),dirt:0,mud:0,moisture:0,snowpack:0,flow:0})
+const conditionKeys=Object.keys(condition())
+function saveCondition(d){
+ return Object.fromEntries(conditionKeys.map(k=>[k,d[k]]))
+}
+// A paint change and recovery both keep the current tires. Parked cars
+// retain their own condition until the next event.
+const parked=new WeakMap()
+export function switchModel(d,model){
+ if(model===d.model)return
+ if(!parked.has(d))parked.set(d,[])
+ const garage=parked.get(d)
+ garage[d.model]=saveCondition(d)
+ Object.assign(d,garage[model]??condition(),{model})
+ d.nextPreview=0
+}
 function driver(id,s,x,v){
  return {id,s,x,model:id%3,velocity:v,along:v,slide:0,heading:angle(s),spin:0,steer:0,forward:v,side:0,
-  steerInput:0,corners:suspension(),commit:-1,nextPreview:0,water:0,puddle:0,pack:0,rolling:0,wheel:0,rearWheel:0,stamp:0,braking:false,hand:false,reverse:false,hold:0,slip:0,skid:0,
+  ...condition(),draft:0,gravel:0,powder:0,flame:0,gear:1,shiftTime:0,clutch:false,manual:false,steerInput:0,commit:-1,line:0,lineWeight:0,lapse:-2,nextPreview:0,water:0,puddle:0,pack:0,rolling:0,wheel:0,rearWheel:0,stamp:0,braking:false,hand:false,reverse:false,hold:0,slip:0,skid:0,
   ax:0,ay:0,pitch:0,roll:0,heave:0,impact:0,throttle:0,drift:0,drifting:false}
 }
 export function createRun(racing,model=0,pad=false,standing=false){
@@ -49,7 +67,7 @@ export function createRun(racing,model=0,pad=false,standing=false){
   return d
  })
  drivers[0].model=model
- return {racing,pad,drivers,time:0,auto:!pad&&!standing,done:false,rank:6,standing,
+ return {settings:{...defaults},traffic:[],racing,pad,drivers,time:0,auto:!pad&&!standing,done:false,rank:6,standing,
   countdown:standing?3:0,assist:0,residual:0,choice:lake,brakeCue:0,bendDir:0}
 }
 export function createHill(model=0){
@@ -61,7 +79,7 @@ export function createHill(model=0){
 export function recover(run){
  const p=run.drivers[0]
  const lane=[1.7,-1.7,0].find(x=>!run.drivers.slice(1).some(o=>abs(o.s-p.s)<6&&abs(o.x-x)<2.3))
- Object.assign(p,driver(0,p.s,lane??1.7,0),{model:p.model,rolling:p.rolling,path:p.path,heading:angle(p.s,p.path)})
+ Object.assign(p,driver(0,p.s,lane??1.7,0),saveCondition(p),{model:p.model,rolling:p.rolling,path:p.path,heading:angle(p.s,p.path)})
  run.assist=0
 }
 export function autopilot(run,enabled){
@@ -87,6 +105,8 @@ function fork(run,d){
 function preview(run,d,c,wet,snow){
  const v=d.velocity
  const route=d.path===shared?run.auto?run.choice:d.x<0?lake:forest:d.path
+ const braking=1-d.fade
+ const worn=1-.14*d.corners.reduce((m,w)=>max(m,w.wear),0)
  let limit=c.top,cue=0,dir=0,margin=Infinity
  for(let dist=0;dist<=180;dist+=9){
   const s=d.s+dist,path=pathAt(s,route)
@@ -95,16 +115,17 @@ function preview(run,d,c,wet,snow){
   const q=surfaceAt(s,d.x,wet,snow,run.residual,path)
   // Avoid planning an entire turn on a narrow strip of compacted snow.
   q.packed=min(q.packed,.24)
-  const mu=friction(c,q)
+  const mu=friction(c,q)*worn
   const corner=sqrt(mu*(8.05-1.16*snow)/(.00025+abs(k)))
-  limit=min(limit,sqrt(corner**2+max(0,dist-11-4*snow)*mu*(10.2-1.4*snow)))
-  const room=dist-(v*v-corner*corner)/(mu*12.5)
+  limit=min(limit,sqrt(corner**2+max(0,dist-11-4*snow)*mu*braking*(10.2-1.4*snow)))
+  const room=dist-(v*v-corner*corner)/(mu*12.5*braking)
   if(v>corner+1.5&&room<margin&&room<v*1.24+6){
    margin=room;cue=corner;dir=Math.sign(k)
   }
  }
  if(!d.id){run.brakeCue=cue;run.bendDir=dir}
  d.limit=limit
+ if(d.id)scout(run,d,c,wet,snow)
  d.nextPreview=run.time+.115
 }
 
@@ -112,7 +133,8 @@ function preview(run,d,c,wet,snow){
 // enough to get alongside. An overlapping car always gets a full lane.
 function pilot(run,d,c,mu){
  const {id,s,x,velocity:v,path}=d
- const look=clamp(v*.47,6,27)
+ const style=profiles[id]
+ const look=clamp(v*(.522-.102*style.risk),6,27)
  const turn=curvature(s+look*.54,path)
  const now=curvature(s,path),ahead=curvature(s+look*2.15,path)
  let aim=clamp(240*turn+75*now-162*ahead,-2.72,2.72)*clamp(mu*1.66,.47,1)
@@ -120,28 +142,21 @@ function pilot(run,d,c,mu){
  // Drivers in front take fewer risks as the pack stretches out.
  const lead=clamp((s-run.drivers[0].s-28)/165)
  const chase=clamp((run.drivers[0].s-s-18)/110)
- if(id)target=min(target,d.limit)*(.96-.295*lead+.077*chase)
- else target=min(target,d.limit)
+ if(id)target=min(target+2.6*d.draft,d.limit)*style.pace*(.96-.295*lead+.077*chase)
+ else target=min(target+2.6*d.draft,d.limit)
  if(!run.racing){
   const apron=shoulder(s,path)
-  aim=path===shared&&s>=0?lerp(1.44,run.choice*5.6,smooth(apron/4.6)):aim*.38
+  aim=path===shared&&s%1440>=672&&s%1440<1344?lerp(1.44,run.choice*5.6,smooth(apron/4.6)):aim*.38
  }
- let next=null,behind=null
- for(const o of run.drivers){
-  const gap=o.s-s
-  if(gap>4.8&&gap<45&&(!next||o.s<next.s))next=o
-  if(gap< -5&&gap> -24&&(!behind||o.s>behind.s))behind=o
+ if(!run.racing)for(const car of run.traffic){
+  const gap=car.s-s
+  if(car.path!==path||gap<0||gap>55)continue
+  if(car.sign>0&&abs(car.x-aim)<2.5)target=min(target,car.velocity+(gap-13)*.66)
+  if(car.sign<0&&gap<48)aim=max(aim,car.x+2.56)
  }
- if(next&&next.s-s<31&&(next.along<d.along+1.2||next.s-s<16)){
-  if(run.time>d.commit){
-   d.pass=abs(next.x)>.85?-Math.sign(next.x):Math.sign(aim-next.x)||1
-   d.commit=run.time+1.55
-  }
-  aim=d.pass*2.58
- }else if(run.time<d.commit)aim=d.pass*2.35
- else if(behind&&behind.along>d.along+.4){
-  // Cover the inside only before the challenger draws alongside.
-  aim=clamp((ahead||turn)*375,-2.16,2.16)
+ if(run.racing){
+  const plan=tactics(run,d,aim,ahead||turn)
+  aim=plan.aim;target*=plan.factor
  }
  let left=-3.55,right=3.55
  for(const o of run.drivers){
@@ -154,7 +169,7 @@ function pilot(run,d,c,mu){
   }
   if(gap>0&&gap<24&&abs(x-o.x)<2.62){
    const closing=max(0,d.along-o.along)
-   if(gap<10+closing*1.2)target=min(target,max(0,o.along)+(gap-8)*1.16)
+   if(gap<11.6-3*style.risk+closing*(1.5-.54*style.risk))target=min(target,max(0,o.along)+(gap-9.2+2.3*style.risk)*1.16)
   }
  }
  if(run.racing)aim=clamp(aim,clamp(left,-3.55,3.55),clamp(right,-3.55,3.55))
@@ -181,7 +196,10 @@ function pedals(d,c,input,dt,pad){
  const rate=hand||!digital||opposite?14:lerp(9,5.6,speed)
  d.steerInput+=clamp(digital-d.steerInput,-rate*dt,rate*dt)
  const amount=digital?d.steerInput:pad?.steer||d.steerInput
- const lock=c.lock/(1+(d.velocity/(hand?20:11.4))**1.97)
+ // Restore steering travel while steering into a slide. A deliberate
+ // countersteer can then align the fronts with the direction of travel.
+ const catchSlide=amount*d.slip>0?smooth((abs(d.slip)-.07)/.35):0
+ const lock=c.lock/(1+(d.velocity/(hand?20:11.4+12*catchSlide))**1.97)
  return {steer:amount*lock,gas,brake,hand}
 }
 
@@ -199,35 +217,42 @@ function integrate(d,c,ctl,dt,mu,wet,snow){
  const springs=d.corners
  const transfer=(springs[0].load+springs[2].load-springs[1].load-springs[3].load)/8
  const loadF=clamp(c.front+.58*transfer-.42*c.cg*d.ax/26.29,.25,.75)
- const grip=9.81*mu*(1+c.aero*speed*speed)
+ const grip=9.81*mu*(1+downforce(d,c))
  const awd=c.layout==='AWD'
  const power=min(c.launch,c.power*930/(c.mass*max(5,abs(u))))
- const drive=d.throttle*(d.reverse?5.4:power)*direction
- const drag=(.17+speed*speed*(.00036+wet*.00013+snow*.00029))*clamp(speed*2)
- const stop=min(c.brakes,grip*.97)*brake
+ const drive=drivetrain(d,c,abs(u),d.throttle*(d.reverse?5.4:power)*direction,dt)
+ const drag=(.17+speed*speed*(.00036*(1-.41*d.draft)+wet*.00013+snow*.00029))*clamp(speed*2)
+ const requested=c.brakes*(1-d.fade)*brake
+ const locked=!ctl.abs&&requested>grip*.97&&speed>1.3
+ const stop=min(requested,grip*(locked?.68:.97))
+ d.locked=locked
  const slipFront=Math.atan2(v+nose*d.spin,max(abs(u),2.7))-d.steer*clamp(u/2.7,-1,1)
  const slipRear=Math.atan2(v-trail*d.spin,max(abs(u),2.7))
  const powerSlide=clamp((abs(slipRear)-.085)*3.3)*d.throttle
- const loss=hand?.93:powerSlide*c.breakaway*(1+.37*wet+.55*snow)
+ const catching=clamp(d.steer*slipRear*14)*(1-brake)
+ const loss=hand?.93:powerSlide*c.breakaway*(1+.37*wet+.55*snow)*(1-.36*catching)
  const frontLimit=grip*loadF*d.frontGrip/mu,rearLimit=grip*(1-loadF)*d.rearGrip/mu
  const driveGrip=grip*(awd?.95:.74)*(hand?1:1-.39*clamp(abs(slipRear)*3)*(1-c.breakaway))
- const engine=clamp(drive,-driveGrip,driveGrip)
+ const spinRatio=clamp((abs(drive)-driveGrip)/max(1,driveGrip))
+ const wheelspin=ctl.tc||hand?0:spinRatio
+ const engine=clamp(drive,-driveGrip,driveGrip)*(1-.23*wheelspin)
+ thermal(d,dt,stop,+locked,wheelspin)
  const longitudinalFront=engine*(awd?.36:0)-stop*loadF*Math.sign(u)
  const longitudinalRear=engine*(awd?.64:1)-stop*(1-loadF)*Math.sign(u)
  const combined=(force,limit)=>sqrt(max(.12,1-.85*(force/limit)**2))
  const stiffness=10.8/sqrt(mu)
- const fyFront=-frontLimit*Math.tanh(slipFront*stiffness)*combined(longitudinalFront,frontLimit)
- const fyRear=-rearLimit*Math.tanh(slipRear*stiffness*1.09)*(1-loss)*combined(longitudinalRear,rearLimit)
+ const fyFront=-(locked?.09:1)*frontLimit*Math.tanh(slipFront*stiffness)*combined(longitudinalFront,frontLimit)
+ const fyRear=-(locked?.12:1)*(1-.72*wheelspin)*rearLimit*Math.tanh(slipRear*stiffness*1.09)*(1-loss)*combined(longitudinalRear,rearLimit)
  const ax=longitudinalRear+longitudinalFront*cos(d.steer)-fyFront*sin(d.steer)
  const ay=fyFront*cos(d.steer)+longitudinalFront*sin(d.steer)+fyRear
  // Locked rears and throttle keep the inside wheel spinning. The differential
  // adds a yaw moment under power, proportional to grip and steering input.
  const diff=hand?direction*d.throttle*clamp(d.steer*3,-1,1)*grip*(awd?.11:.24)*clamp(speed/3):0
  const torque=(ay-fyRear)*nose-fyRear*trail+diff
- const yawDamping=(hand?.81:c.stability*(1-powerSlide*.25))*(.57+.43*mu)
+ const yawDamping=(hand?.81:!ctl.esc?.42:c.stability*(1-powerSlide*.25))*(.57+.43*mu)
  // Differential braking helps catch a slide on release without cancelling a handbrake turn.
- const correction=hand?0:clamp(slipRear,-.68,.68)*clamp(speed/8)*(4.5+4*brake+2*(1-gas)+c.stability)
- d.spin+=dt*(torque/c.inertia-yawDamping*d.spin+correction)
+ const correction=hand||!ctl.esc?0:clamp(slipRear,-.68,.68)*clamp(speed/8)*(4.5+4*brake+2*(1-gas)+c.stability)
+ d.spin+=dt*(torque/c.inertia-(yawDamping+(hand?0:catching*1.35))*d.spin+correction)
  d.spin=clamp(d.spin,-3.92,3.92)
  let lateral=ax*sn+ay*cs
  if(ctl.aim!==undefined){
@@ -261,10 +286,10 @@ function integrate(d,c,ctl,dt,mu,wet,snow){
  d.ax=damp(d.ax,ax,9,dt);d.ay=damp(d.ay,lateral*cs-ax*sn,10,dt)
  d.impact*=exp(-dt*6)
  d.braking=brake>.03||hand
- d.skid=damp(d.skid,clamp((abs(slipRear)-.105)*2.1+(hand?.67:0))*clamp(speed/5),9,dt)
+ d.skid=damp(d.skid,clamp((abs(slipRear)-.105)*2.1+(hand||locked?.67:wheelspin*.64))*clamp(speed/5),9,dt)
  d.rolling+=speed*dt
- d.wheel+=u*dt
- d.rearWheel+=(hand&&!gas?0:u+direction*gas*d.skid*(awd?5:14))*dt
+ d.wheel+=locked?0:u*dt
+ d.rearWheel+=(locked||hand&&!gas?0:u+direction*wheelspin*16+direction*gas*d.skid*(awd?5:14))*dt
 }
 function constrain(d){
  const rel=d.heading-angle(d.s,d.path)
@@ -304,6 +329,7 @@ function collide(a,b){
 }
 export function step(run,input,dt,wet,snow,pad=null){
  const {drivers,racing}=run,player=drivers[0]
+ run.snow=snow
  run.residual=max(wet,run.residual*exp(-dt/21))
  if(run.countdown>0){
   run.countdown=max(0,run.countdown-dt)
@@ -315,6 +341,7 @@ export function step(run,input,dt,wet,snow,pad=null){
  }
  const previousS=player.s
  run.time+=dt
+ if(racing)wakes(drivers,dt)
  for(const d of drivers){
   const c=specs[d.model],mu=contacts(d,c,dt,wet,snow,run.residual)
   if(run.time>=d.nextPreview)preview(run,d,c,wet,snow)
@@ -334,13 +361,20 @@ export function step(run,input,dt,wet,snow,pad=null){
     run.assist=max(0,run.assist-dt/1.35)
    }
   }
-  integrate(d,c,ctl,dt,mu,d.water,snow)
+  const manual=!d.id&&!run.auto
+  const assists=manual?run.settings:defaults
+  d.manual=assists.manual
+  d.clutch=d.manual&&input.has('shift')
+  ctl.abs=assists.abs;ctl.tc=assists.tc;ctl.esc=assists.esc
+  integrate(d,c,ctl,dt,mu,d.water,d.powder)
+  pickup(d,dt)
   if(run.hill&&d.s<hillStart-10){
    d.s=hillStart-10;d.along=max(0,d.along)
   }
   fork(run,d)
   constrain(d)
  }
+ traffic(run,dt,wet,snow)
  for(let i=0;i<drivers.length;i++)for(let j=i+1;j<drivers.length;j++){
   const a=drivers[i],b=drivers[j]
   if(abs(a.s-b.s)<5.4&&abs(a.x-b.x)<5.4)collide(a,b)
@@ -376,6 +410,10 @@ export function motor(d){
  let gear=1
  while(gear<bands.length-1&&v>=bands[gear])gear++
  if(d.reverse)return {gear:'R',rpm:980+clamp(v/14)*5350}
+ if(d.manual){
+  gear=min(d.gear,bands.length-1)
+  return {gear,rpm:d.clutch?930+d.throttle*7370:clamp(v/bands[gear]*8300,930,8300)}
+ }
  const rev=clamp((v-bands[gear-1])/(bands[gear]-bands[gear-1]))
  const rpm=gear===1?930+rev*7370:5230+rev*3070
  return {gear,rpm:min(8300,rpm+2300*d.skid*d.throttle)}

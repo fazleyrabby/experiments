@@ -2,6 +2,25 @@ import {clamp,PI,abs,cos,sin,min,max} from './core.js'
 import {grade,bend,inFork,shared,lake,forest,pathAt} from './math.js'
 import {length,distance,hillStart,hillLength,hillDistance} from './drive.js'
 export const $=id=>document.getElementById(id)
+export function showCondition(p){
+ const remaining=w=>Math.round(100*(1-w.wear))+'%'
+ const worst=p.corners.reduce((a,b)=>a.wear>b.wear?a:b)
+ $('tread').textContent=remaining(worst)+' min tread'
+ $('tread').classList.toggle('warning',worst.wear>.65)
+ const rows=[0,2,1,3].map((index,i)=>{
+  const w=p.corners[index],tr=document.createElement('tr')
+  const cells=[['Front L','Front R','Rear L','Rear R'][i],Math.round(w.temp),w.pressure.toFixed(1),remaining(w),Math.round(20+800*w.heat)]
+  const warnings=[false,w.temp>105,w.pressure>40||w.pressure<26,w.wear>.65,w.heat>.63]
+  cells.forEach((v,j)=>{
+   const cell=tr.insertCell()
+   cell.textContent=v;cell.classList.toggle('warning',warnings[j])
+  })
+  return tr
+ })
+ $('wheels').replaceChildren(...rows)
+ $('brakeState').textContent=p.fade>.01?'Brake fade · '+Math.round(p.fade*100)+'% less braking force':'Brakes · Full braking force'
+ $('brakeState').classList.toggle('warning',p.fade>.01)
+}
 const icons={
  garage:'<path d="M3 16v-5l2-2 2-4h10l2 4 2 2v5H3ZM5 16v3h2v-3m10 0v3h2v-3M5 9h14M6 13h2m8 0h2"/>',
  day:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
@@ -47,7 +66,7 @@ export function hud(run,{gear,rpm}){
  const braking=!run.auto&&!p.reverse&&run.brakeCue&&p.along>5&&!p.hand&&!count
  $('cue').hidden=!braking
  if(braking)$('cue').textContent=(run.bendDir>0?'↗':'↖')+'  BRAKE   '+Math.round(run.brakeCue*3.6)+' KM/H'
- $('slip').textContent=p.drifting?'DRIFT   '+Math.round(p.drift)+' M':p.hand?'HANDBRAKE':p.reverse?'REVERSE':''
+ $('slip').textContent=p.drifting?'DRIFT   '+Math.round(p.drift)+' M':p.hand?'HANDBRAKE':p.reverse?'REVERSE':p.fade>.05?'BRAKE FADE':p.draft>.29?'SLIPSTREAM':p.corners.some(w=>w.wear>.72)?'WORN TIRES':''
  const total=run.hill?hillLength:length,travel=run.hill?hillDistance(s):distance(s)
  $('rank').textContent=run.hill?'+'+Math.round(max(0,grade(s,forest)-grade(hillStart,forest))):run.rank
  $('progress').textContent=min(100,Math.floor(travel/total*100))
@@ -60,6 +79,9 @@ export function hud(run,{gear,rpm}){
   splitTime.textContent='½  '+(comparison?(delta>0?'+':'')+delta.toFixed(3)+' s':time(run.split))
   splitTime.style.color=comparison?(delta>0?'#ffc9aa':'#83ffbf'):'white'
  }
+ const road=p.s%1440
+ const surface=p.path===lake&&abs(road-1010)<89?'GRAVEL':run.snow>.45&&abs(road-526)<44?'ICE':''
+ $('telemetry').textContent=[p.clutch?'CLUTCH':p.manual?'MT':'',surface,Math.round(p.temp)+'°C'].filter(Boolean).join('  ·  ')
  $('speed').textContent=Math.round(p.velocity*3.6);$('gear').textContent=gear
  $('distance').textContent=run.hill?Math.ceil(total-travel)+' m left':run.racing?(max(0,length-distance(s))/1000).toFixed(2)+' km left':(inFork(s)?p.path===lake?'Lago · ':'Bosco · ':'')+(p.rolling/1000).toFixed(2)+' km'
  revs.forEach((el,i)=>el.classList.toggle('on',i<rpm/390))

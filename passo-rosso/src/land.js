@@ -1,8 +1,11 @@
+import {bakeShelter} from './skylight.js'
+import {scenery} from './scenery.js'
+import {alpine,lightVillage} from "./alpine.js"
 import {forkTerrain,decorateFork} from './fork.js'
 import {cascade} from './cascade.js'
 import {forest} from './forest.js'
 import {T,PI,sin,cos,abs,max,min,floor,clamp,rng,V,C,canvasMap,lambert,basic,mesh,customize,U,glow,halo,boxGeo,surface} from './core.js'
-import {point,bend,grade,slope,landPoint,terrain} from './road.js'
+import {widths,point,bend,grade,slope,landPoint,terrain} from './road.js'
 import {shoulder,bridgeAt} from './math.js'
 import {field} from './sky.js'
 const random=rng(6183)
@@ -95,6 +98,8 @@ const cone=lambert(0xff4a0a),stripeCone=lambert(0xe0e0d9)
 const coneGeo=new T.CylinderGeometry(.15,1,1,12),coneBand=new T.CylinderGeometry(.78,1,1,12)
 const plane=new T.PlaneGeometry(),treeGeo=plane.clone().translate(0,.5,0)
 const tmp=new T.Object3D()
+for(const m of plants)m.userData.shelter=[.86,.47]
+stone.userData.shelter=[1.46,1.62]
 function makeSection(start,len,fork){
  const group=new T.Group(),roads=[],batches=new Map()
  const bridge=bridgeAt(start)
@@ -112,14 +117,17 @@ function makeSection(start,len,fork){
   tmp.quaternion.setFromUnitVectors(V(0,1,0),axis.normalize());tmp.updateMatrix()
   batches.get(mat)[1].push(tmp.matrix.clone())
  }
+ alpine(group,start,add,plane)
+ scenery(group,start,fork,add,{wood,stone,rockGeo,treeGeo})
+ const village=start%1440===576,lookout=start%1440===384,gallery=start%1440===1344
  if(fork)decorateFork(start,len,add,{steel,iron,reflector,plants,treeGeo,stone,rockGeo,grasses,plane,wood})
- else {
- if(!bridge)forest(start,len,add,branch)
+ else if(!gallery){
+ if(!bridge&&!village&&!lookout)forest(start,len,add,branch)
  if(start%1440===192)cascade(group,start,add,stone,rockGeo)
  const r=rng(start+849)
  if(!bridge)for(let i=0;i<500;i++){
   let s=start+len*r(),side=r()<.57?1:-1
-  const dist=18+pow2(r())*139
+  const dist=(village?39:18)+pow2(r())*139
   if((side<0&&sin(s*.009-.88)<.49&&r()<.971)||field(s*.018,dist*.031)<.32)continue
   const p=landPoint(s,dist,side),bush=r()<.42
   const size=bush?4+r()*6:6+11*r(),w=size*(bush?1.35:.52+r()*.24)
@@ -130,7 +138,7 @@ function makeSection(start,len,fork){
   add(mat,p,w,size,1,angle,treeGeo)
   if(dist<55)add(mat,p,w,size,1,angle+PI/2,treeGeo)
  }
- if(!bridge)for(let i=0;i<820;i++){
+ if(!bridge&&!village)for(let i=0;i<820;i++){
   const s=start+len*r(),side=r()>.5?1:-1,d=5.85+r()**2*10
   const p=landPoint(s,d,side);p.y-=.194
   if(side>0&&abs(s%1440-264)<7&&d>7)continue
@@ -148,7 +156,7 @@ function makeSection(start,len,fork){
     const x=sign*(5.87+pad)
     add(steel,point(s,x,.31),.123,.783,.131,yaw)
     add(reflector,point(s,x,.66),.138,.093,.138,yaw)
-    if(s%8===0){
+    if(s<0&&s%8===0){
      add(iron,point(s,sign*(pad+5.03),.035),.44,.07,.44,yaw)
      add(cone,point(s,sign*(pad+5.03),.345),.202,.64,.202,yaw,coneGeo)
      add(stripeCone,point(s,sign*(pad+5.03),.37),.126,.105,.126,yaw,coneBand)
@@ -178,7 +186,7 @@ function makeSection(start,len,fork){
   }
   if(s%48!==0)continue
   const pole=(h,dx=0)=>point(s,-6.89+dx,h)
-  if(s%1440>330||s<0){
+  if(s%1440>330&&s%1440<1296||s<0){
    add(wood,pole(4.3),.177,8.93,.177,yaw)
    add(wood,pole(8.4),2.19,.149,.144,yaw)
    for(const dx of [-.87,0,.87]){
@@ -203,6 +211,25 @@ function makeSection(start,len,fork){
   const p=point(s,4.46,6.89);glow(group,p.x,p.y,p.z,3.8,3.4,light)
  }
  if(bridge){
+  // Seat boulders and saplings on the actual gorge vertices. Keep the
+  // abutments clear and skip the submerged bed through the middle.
+  const seed=rng(start+1147)
+  for(const bank of group.children.filter(o=>o.userData.riverbank)){
+   const positions=bank.geometry.attributes.position
+   for(let j=0;j<350;j++){
+    const i=5+floor(seed()*15),row=1+floor(seed()*95)
+    const p=V().fromBufferAttribute(positions,row*widths.length+i)
+    if(p.y< -9.2)continue
+    if(j<245){
+     const w=min((widths[i]-6.8)*.48,.46+seed()*2.56)
+     add(stone,p,w,w*(.5+seed()*.5),w*1.14,seed()*PI,rockGeo,seed()*.64-.32)
+    }else if(p.y> -7.7&&widths[i]>11){
+     const h=4+seed()*9,mat=plants[j%3]
+     p.y-=.65
+     for(const a of [.17,1.74])add(mat,p,h*(j%3===2?1.12:.59),h,1,a,treeGeo)
+    }
+   }
+  }
   // Weathering-steel through arch, with separate tension rods and cross braces.
   function beam(mat,a,b,w,d=w){
    const delta=b.clone().sub(a)
@@ -252,14 +279,20 @@ function makeSection(start,len,fork){
  const rail=mesh(group,surface(6,len,(u,v,i)=>point(start+len*v,-5.8-shoulder(start+len*v)+[0,.066,.063,0,.063,.066,0][i],.343+.331*u).toArray()),steel)
  steel.side=T.DoubleSide;rail.castShadow=rail.receiveShadow=true
  }
+ bakeShelter(group,batches,start,len)
  for(const [mat,[g,list]] of batches){
   const m=new T.InstancedMesh(g,mat,list.length)
   list.forEach((x,i)=>m.setMatrixAt(i,x))
-  m.castShadow=mat!==grasses&&mat!==cable&&!mat.isMeshBasicMaterial
+  m.castShadow=!mat.userData.flowers&&mat!==grasses&&mat!==cable&&!mat.isMeshBasicMaterial
   m.receiveShadow=true;group.add(m)
  }
  // Tiny grass and hardware do not resolve in the paint reflections.
- for(const o of group.children)if(o.material===grasses||o.material===cable||o.material===reflector)o.layers.set(1)
+ for(const o of group.children){
+  const m=o.material
+  if(m===grasses||m===cable||m===reflector||m?.userData.flowers)o.layers.set(1)
+  if(m?.userData.flowers||m===grasses)o.userData.near=true
+  if(o.castShadow)o.userData.caster=true
+ }
  return {group,roads,fork}
 }
 const snowbank=customize(lambert(0xffffff,{side:T.DoubleSide}),'snowbank',`
@@ -269,21 +302,33 @@ const snowbank=customize(lambert(0xffffff,{side:T.DoubleSide}),'snowbank',`
  outgoingLight+=vec3(.41,.56,.81)*(.1+through*.18)*(1.-night)*powder;
 `)
 const pow2=x=>x*x
+const distantRock=new T.DodecahedronGeometry(1,0)
 export function world(scene){
  const parts=new Map()
- return (s,night,exploring)=>{
+ return (s,night,exploring,level=2)=>{
+  const radius=3+level
   const forkAt=i=>exploring&&i%15>=7&&i%15<14
+  lightVillage()
   light.opacity=night*.91;lamp.color.set(0xffc574).multiplyScalar(1+night*5)
   const now=floor(s/96)
-  for(const [i,{group,fork}] of parts)if(i<now-5||i>now+5||fork!==forkAt(i)){
-   group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh&&!o.isSprite)o.geometry.dispose()})
+  for(const [i,{group,fork}] of parts)if(i<now-radius||i>now+radius||fork!==forkAt(i)){
+   group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if((o.isMesh||o.isPoints)&&!o.isSprite){o.geometry.dispose();if(o.material.userData.local)o.material.dispose()}})
    scene.remove(group);parts.delete(i)
   }
-  for(let i=now-5;i<=now+5;i++)if(!parts.has(i)){
+  for(let i=now-radius;i<=now+radius;i++)if(!parts.has(i)){
    const section=makeSection(i*96,96,forkAt(i));parts.set(i,section);scene.add(section.group)
   }
-  for(const {group} of parts.values())for(const o of group.children)if(o.userData.bank){
-   o.visible=U.snow.value>.05;o.position.y=(U.snow.value-1)*1.56
+  for(const [i,{group}] of parts){
+   const distance=max(0,abs(i*96+48-s)-48)
+   for(const o of group.children){
+    const data=o.userData
+    if(data.bank){
+     o.visible=U.snow.value>.05;o.position.y=(U.snow.value-1)*1.56
+    }
+    if(data.near)o.visible=distance<68+level*39&&(!o.material.userData.flowers||U.snow.value<.35)
+    if(data.caster)o.castShadow=distance<68
+    if(o.material===stone)o.geometry=distance>56+level*29?distantRock:rockGeo
+   }
   }
   return parts
  }

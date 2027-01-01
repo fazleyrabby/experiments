@@ -34,7 +34,8 @@ const leaves=[82,101,70].map((h,i)=>customize(lambert(0xffffff,{
 }),'canopy',`
  float v=st.y+.19*n(wp.xz*2.);
  float cluster=n(wp.xz*.47+wp.y*.22);
- diffuseColor.rgb*=vec3(1.12,1.,.93)*(.47+1.18*cluster);
+ diffuseColor.rgb*=vec3(1.04,.94,.93)*(.39+1.07*cluster);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.31,.58,.11))),.21);
  float dusting=smoothstep(.68,1.04,v+.15*n(wp.xy*4.));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.818,.93),snow*min(1.,dusting+.13));
 `,`
@@ -44,6 +45,7 @@ const leaves=[82,101,70].map((h,i)=>customize(lambert(0xffffff,{
  outgoingLight=outgoingLight*.86+diffuseColor.rgb*(vec3(.12,.15,.148)+
    (.089+v*.23+transmission)*mix(1.,.066,night))*mix(1.,.41,night);
 `))
+for(const mat of leaves)mat.userData.shelter=[.82,.155]
 const bark=customize(lambert(0x655444),'bark',`
  vec2 barkUV=vec2(wp.x+wp.z,wp.y);
  float grainLine=fb(barkUV*vec2(13.,1.6));

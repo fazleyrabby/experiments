@@ -19,7 +19,7 @@ export function spray(scene){
   attribute float driver;
   uniform float levels[6],speeds[6],splash[6],res;
   uniform vec3 wake[6];
-  varying float alpha,dust;
+  varying float alpha,dust,redMist;
   void main(){
    int i=int(driver);
    float v=speeds[i];
@@ -28,8 +28,11 @@ export function spray(scene){
    float t=fract(position.x+tick*(1.31+position.y*.3));
    float side=sign(position.y-.5);
    float back=t*v*(.13+.19*position.z);
-   vec2 p=car.xy-f*1.46-wake[i].xy*back+r*side*(.85+t*(.31+3.1*fract(position.z*14.)));
-   float h=.094+t*(2.-t)*(.2+2.1*position.y*position.z);
+   float fan=.43+2.65*fract(position.z*14.)+1.65*wake[i].z;
+   vec2 p=car.xy-f*1.46-wake[i].xy*back+r*side*(.85+t*fan);
+   float h=.094+t*(2.-t)*(.24+2.3*fract(position.y*2.)*position.z);
+   h+=wake[i].z*4.2*t*(1.-t)*sat(v/26.);
+   redMist=exp(-back*.64)*(.12+night*.36+brake*.21)*wet;
    vec4 z=viewMatrix*vec4(p.x,levels[i]+h,p.y,1.);
    gl_Position=projectionMatrix*z;
    dust=step(.26,position.z);
@@ -37,11 +40,11 @@ export function spray(scene){
    alpha=sat(v*.035)*sat((18.-back)*.13)*(1.-t)*(.46*splash[i]+snow)*mix(.79,.062,dust)*smoothstep(.8,3.,-z.z);
   }`,
   fragmentShader:glsl+`
-   varying float alpha,dust;
+   varying float alpha,dust,redMist;
    void main(){
     float fade=1.-smoothstep(.02,.5,length(gl_PointCoord-.5));
     vec3 col=mix(vec3(1.26,1.19,1.1),vec3(.51,.62,.76),wet)*(1.-.83*night);
-    gl_FragColor=vec4(col,fade*alpha);
+    gl_FragColor=vec4(col+vec3(1.,.025,.005)*redMist,fade*alpha);
    }`
  }))
  obj.frustumCulled=false;scene.add(obj)
@@ -49,9 +52,9 @@ export function spray(scene){
   obj.visible=!garage&&(U.snow.value>.01||run.drivers.some(d=>d.water>.01))
   geo.setDrawRange(0,count*run.drivers.length)
   for(const d of run.drivers){
-   const dir=U.cars.value[d.id].z
-   U.wake.value[d.id].set((d.forward*sin(dir)+d.side*cos(dir))/Math.max(1,d.velocity),(d.side*sin(dir)-d.forward*cos(dir))/Math.max(1,d.velocity),0)
-   U.splash.value[d.id]=d.water+d.puddle*.67
+   const dir=U.cars.value[d.id].z,side=d.side||0
+   U.wake.value[d.id].set((d.forward*sin(dir)+side*cos(dir))/Math.max(1,d.velocity),(side*sin(dir)-d.forward*cos(dir))/Math.max(1,d.velocity),d.puddle||0)
+   U.splash.value[d.id]=d.water+(d.puddle||0)*.67
    U.speeds.value[d.id]=d.velocity;U.levels.value[d.id]=point(d.s,0,0,d.path).y
   }
  }

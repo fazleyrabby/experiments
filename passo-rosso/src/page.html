@@ -33,11 +33,12 @@
 <div id="junction" hidden><button id="lake">↖ Lake</button><button id="climb">Forest ↗</button></div>
 <div id="cue" hidden></div><div id="count" hidden></div>
 <div id="route"><canvas id="map" width="480" height="400"></canvas><span><i></i><span id="distance"></span></span></div>
-<div id="dash">
+<button id="actions" title="Drive settings and capture (P)">Drive menu</button>
+<div id="dash"><div id="telemetry"></div>
  <div id="slip"></div><div id="rev"></div><div class="readout"><b id="speed">166</b><div><em id="gear">4</em>KM/H</div></div>
  <button id="pilot" aria-pressed="true">Auto drive</button>
 </div>
-<div id="touch"><div><button data-key="a">‹</button><button data-key="d">›</button></div><div><button data-key=" " id="hand" aria-label="Handbrake">Drift</button><button data-key="s" aria-label="Brake or reverse">−</button><button data-key="w">+</button></div></div>
+<div id="touch"><div id="paddles" hidden><button id="lower" aria-label="Downshift">M−</button><button id="raise" aria-label="Upshift">M+</button></div><div><button data-key="a">‹</button><button data-key="d">›</button></div><div><button data-key=" " id="hand" aria-label="Handbrake">Drift</button><button data-key="s" aria-label="Brake or reverse">−</button><button data-key="w">+</button></div></div>
 </div>
 <aside id="studio" hidden>
  <div id="models"><button>Vento V12</button><button>Corsa GT</button><button>Neve RX</button></div>
@@ -47,6 +48,30 @@
 <div id="toast" role="status"></div>
 <dialog id="panel">
  <h2 id="title">Controls</h2>
+ <div id="studioActions">
+  <button id="replay">Replay · V</button><button id="photo">Photo · I</button>
+  <button id="record">Record · O</button><button id="atlas">Map · N</button>
+ </div>
+ <div id="setup">
+  <details id="condition">
+   <summary>Car condition <span id="tread"></span></summary>
+   <table aria-label="Tire and brake condition">
+    <thead><tr><th>Wheel</th><th>Tire °C</th><th>PSI</th><th>Tread</th><th>Disc °C</th></tr></thead>
+    <tbody id="wheels"></tbody>
+   </table>
+   <div id="brakeState"></div>
+  </details>
+  <h3>Graphics <span id="graphicsStatus"></span></h3>
+  <div id="graphics" role="group" aria-label="Graphics quality">
+   <button data-quality="auto">Auto</button><button data-quality="performance">Performance</button>
+   <button data-quality="balanced">Balanced</button><button data-quality="ultra">Ultra</button>
+  </div>
+  <h3>Driving</h3>
+  <div id="assists">
+   <button id="manual">Transmission</button><button id="abs">ABS</button><button id="tc">Traction</button><button id="esc">Stability</button><button id="traffic">Traffic</button><button id="hands">Hands</button>
+  </div>
+  <small id="shiftGuide">Use comma to downshift and period to upshift. Hold Shift for the clutch. In manual mode, LB and RB shift gears.</small>
+ </div>
  <div id="keys">
   <p>Gas / brake to reverse <span>W S &nbsp; ↑ ↓</span></p>
   <p>Steer <span>A D &nbsp; ← →</span></p>
@@ -57,6 +82,8 @@
   <p>Toggle auto drive <span>X</span></p>
   <p>Garage / change car <span>G / 1 2 3</span></p>
   <p>Time / weather <span>T / E</span></p>
+  <p>Cockpit / map <span>K / N</span></p>
+  <p>Replay / photo / recording <span>V / I / O</span></p>
   <p>Camera / sound <span>C / M</span></p>
   <p>Hide display / fullscreen <span>H / F</span></p>
   <p>Pause / restart <span>P / R</span></p>
@@ -68,4 +95,24 @@
  <div id="starts"><button id="rolling">Rolling start</button><button id="standing">Grid start · Z</button></div>
  <footer><button id="resume">Resume</button><button id="restart">Restart</button><button id="hide">Hide HUD</button></footer>
 </dialog>
+<dialog id="mapPanel">
+ <h2>Passo Rosso</h2>
+ <div class="row"><button id="backMap">‹</button><strong id="section"></strong><button id="nextMap">›</button></div>
+ <canvas id="atlasMap" width="940" height="412"></canvas>
+ <div id="stops"></div><small>Pick a stop to start a new Explore drive there. The green ring marks your position.</small>
+ <button id="backDrive">Return to drive</button>
+</dialog>
+<div id="film" class="strip" hidden>
+ <button id="play">Pause</button><input aria-label="Replay position" id="seek" type="range" step=".01" min="0">
+ <button id="rate">1×</button><button id="cuts">Director</button>
+ <button id="filmRec">Record</button><button id="endFilm">Exit</button>
+</div>
+<div id="lens" class="strip" hidden>
+ <label>Lens <output id="focal"></output><input id="mm" type="range" min="18" max="90" value="35"></label>
+ <label>Exposure<input id="ev" type="range" min="-2" max="2" step=".1" value="0"></label>
+ <label>Focus<input id="focus" type="range" min="1" max="36" step=".1" value="7"></label>
+ <label>Blur<input id="blur" type="range" min="0" max="18" value="5"></label>
+ <button id="saveShot">Save PNG</button><button id="endShot">Exit</button>
+</div>
+<button id="stopRec" hidden>● Stop recording</button>
 <!-- bundle --></body></html>
